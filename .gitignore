@@ -1,0 +1,16 @@
+.DS_Store
+__pycache__/
+*.py[cod]
+.venv/
+runs/
+.pytest_cache/
+.coverage
+.env
+.env.*
+.claude/settings.local.json
+*.egg-info/
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+/docs/天猫技术大型 AI 项目的研发协同实践.md

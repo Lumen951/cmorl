@@ -1,0 +1,62 @@
+# 架构与演进
+
+状态：在线小树、正式 FTN-7 的短时接入、实验记录与绘图已实现；其余三环境与完整论文训练复现待完成。
+
+## 已实现的数据流
+
+环境定义 → `MaskedTree` → 带 mask 的转移 → smoke 记录。
+独立评估器 → 策略执行路径 → 完整真实回报 → 精确效用与 regret。
+
+| 模块 | 当前接口与职责 | 边界 |
+| --- | --- | --- |
+| `contracts.py` | ObjectiveStage、ObservedReward、序列校验 | 目标身份稳定，缺失不等于零 |
+| `envs.py` | 自定义树、阶段切换、终止行为 | 不向 step 结果返回不可见奖励 |
+| `evaluation.py` | 偏好格点、叶回报、最优叶、执行评估 | 完整奖励仅用于特权评估 |
+| `smoke.py` | seed、配置摘要、转移与评估输出 | 固定随机动作表，没有学习 |
+| `avalanche_probe.py` | Avalanche 数据流、Naive、masked MSE、loss 评价 | 固定数据奖励回归，无在线 RL；评价不含未来阶段 |
+
+诊断核心使用标准库；项目环境统一由 uv 管理 Python 3.11 和锁定依赖。Avalanche 接入在 `avalanche_probe.py`：通用 Dataset → experience stream → Naive 奖励回归 → 已遇标签视图的 loss。它不替代在线 MORL 训练器；详见 [SPEC-003](../specs/003-uv-avalanche.md)。
+
+## 在线诊断与后续模块
+
+[规格 SPEC-004](../specs/004-core3-neuron-recycling.md) 调整早期开发次序：先 CORE3 + ReDo/CBP，不以独立 Envelope 实现作为前置条件。
+
+| 已实现模块 | 职责 | 限制 |
+| --- | --- | --- |
+| `replay.py` | 阶段清空、有界原始转移，校验可见标签 | 仅阶段 replay；无历史记忆 |
+| `networks.py` | 小树两层 MLP；FTN 坐标/ID 偏好 GRU、四层 MLP 与动作输出头 | 共享宽度可配置，pilot 不等于论文全部设置 |
+| `ftn.py`、`reward_memory.py` | 固定官方 FTN 数据的校验/解析、阶段日程和持久奖励表 | 数据不随源码分发，表即时更新时序与原版不同 |
+| `plasticity.py` | Q MLP 的 ReDo/CBP，全部消费者、Adam 切片与 target 切片 | 固定宽度 CPU Linear/ReLU；无净增宽 |
+| `core3_probe.py` | 在线交互、奖励补全、向量 Bellman、固定偏好与训练状态重建 | 小树/FTN；无 HV/SP、拟合分叉或自动 resume CLI |
+| `experiment_config.py`、`experiment_cli.py` | 严格 TOML、显式 CLI 覆盖与新 run 目录 | 禁止未知字段和覆盖旧记录 |
+| `tracking.py` | Git 版本/代码哈希、CSV/事件/标量/摘要；可选 checkpoint | 不复制源码，不负责算法或对外上传 |
+| `analysis.py` | 新 run/旧 JSON 导出、按 seed 统计、PNG/SVG/PDF | 旧 JSON 只提供已有评价；不补造训练日志 |
+
+训练器只接收状态维度、阶段身份和带 mask 的转移。完整叶奖励只由环境和评价器使用，预测奖励不写回 replay。每阶段新头加入优化器，target 对齐在线网络；旧奖励头冻结，奖励编码器与状态头在首阶段后默认冻结。显式配置可继续训练奖励编码器，作为消融；FTN 则用跨阶段保留的表格模型，只写入观察过的奖励。
+
+神经元操作先重采样全部入边，再统一清零全部出边，避免相邻层回收相互覆盖。对应 Adam moments 清零而参数级 step 保留；target 复制修改切片，其余按配置执行周期硬更新或软更新。选择和扰动写入结果。
+
+后续依次对齐 FTN 完整协议、接入 Grid、拟合分叉/奖励误差/强基线、Hopper/Ant、参数研究与新方法。首版未建立 `agents/`、`reward_models/`、`diagnostics/`、`experiments/` 空目录；相关类暂集中在上述文件，随复杂度拆分。
+
+## 重置和扩展的实现风险
+
+- incoming/outgoing 权重方向取决于张量布局；测试函数扰动而不只测试数组赋值。
+- 出边置零只消除新特征的即时贡献；移除原低效用非零贡献仍可能改变输出。
+- Adam 动量/二阶矩、单元年龄/效用、初始化快照与 target 参数必须有明确规则。
+- 动态加入参数后优化器参数组和状态需同步；按目标 ID 对齐所有头、偏好及 replay。
+- LayerNorm 耦合神经元统计，单元级重置可能影响其他单元；不能默认无扰动。
+- InFeR 初始参考网络必须冻结；辅助头是否训练及参考目标尺度按论文/配置说明。
+
+## ADR-001：先验证可见性与精确参照
+
+选择轻量诊断环境，暂不下载外部源码或建立完整研究框架。原因：当前没有既有训练代码，最早的错误通常来自目标错位、标签泄漏与评估口径；小环境可精确验算。代价：首版没有任何性能或塑性结论，之后仍需正式环境。
+
+## ADR-002：将论文复现与机制实验分开
+
+CORE3 忠实复现涉及动态扩展、GRU 偏好编码与阶段清空 replay。机制实验先固定容量以排除扩展混杂。二者分别命名、记录配置与验收，不把简化版称为完整复现。
+
+## ADR-003：uv 与 Avalanche 作为研究基础
+
+按用户要求，入口改为两份内容完全一致的四块地图；Python 统一 uv，研究依赖进入 pyproject 和锁文件。Avalanche 首先用于固定数据奖励回归的阶段组织和训练/评价，后续复用适用策略与插件。向量奖励、缺失标签、在线 RL 和 MORL 指标保留显式适配，避免把监督分类协议误作强化学习协议。
+
+关联：[基础规格](../specs/001-diagnostic-foundation.md)、[实验协议](../specs/002-experiment-protocol.md)、[uv 与 Avalanche](../specs/003-uv-avalanche.md)、[研发约定](../runbook/README.md)。

@@ -1,0 +1,26 @@
+[project]
+name = "cmorl"
+version = "0.1.0"
+description = "Continual multi-objective reinforcement learning research"
+readme = "README.md"
+requires-python = ">=3.11,<3.12"
+dependencies = [
+    "avalanche-lib==0.6.0",
+    "matplotlib>=3.9,<4",
+    "numpy>=1.26.4,<2",
+    "tensorboard>=2.18,<3",
+    "tomli-w>=1,<2",
+    "torch==2.5.1",
+    "torchvision==0.20.1",
+]
+
+[project.scripts]
+cmorl-smoke = "cmorl.smoke:main"
+cmorl-avalanche-probe = "cmorl.avalanche_probe:main"
+cmorl-core3-probe = "cmorl.core3_probe:main"
+cmorl-ftn-data = "cmorl.ftn:main"
+cmorl-plot = "cmorl.analysis:main"
+
+[build-system]
+requires = ["uv_build>=0.13.10,<0.14"]
+build-backend = "uv_build"

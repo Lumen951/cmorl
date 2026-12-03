@@ -1,0 +1,35 @@
+# Online program diagnostic; these values are not selected research hyperparameters.
+[training]
+environment = "diagnostic_tree"
+seed = 0
+steps_per_stage = 600
+width = 32
+batch_size = 24
+replay_capacity = 600
+warmup = 24
+learning_rate = 0.003
+gamma = 1.0
+evaluation_gamma = 1.0
+epsilon = 0.2
+target_interval = 25
+target_tau = 1.0
+eval_interval = 150
+updates_per_step = 1
+weight_decay = 0.0
+next_state_coefficient = 1.0
+train_reward_encoder_after_first = false
+
+[recycling]
+method = "none"
+period = 100
+threshold = 0.025
+replacement_rate = 0.001
+maturity = 100
+decay = 0.99
+
+[recording]
+tensorboard = true
+log_interval = 10
+checkpoints = false
+weight_histograms = false
+detailed_evaluation = false
