@@ -127,6 +127,7 @@ def make_figure(points, metric, split, directory, theme="light"):
         axis.set_axisbelow(True)
         multiple = any(point["n_seeds"] > 1 for point in points)
         legend_methods = set()
+        endpoints = []
         stage_names = {}
         for method, (label, slot, line_style, marker) in METHODS.items():
             method_points = [point for point in points if point["method"] == method]
@@ -147,9 +148,13 @@ def make_figure(points, metric, split, directory, theme="light"):
                                       [p["mean"] + p["std"] for p in segment],
                                       color=PALETTES[theme][slot], alpha=0.12, linewidth=0)
             end = max(method_points, key=lambda p: (p["stage_index"], p["environment_step"]))
-            axis.annotate(label, (end["environment_step"], end["mean"]),
-                          xytext=(12, (slot - 1) * 17), textcoords="offset points", color=ink,
-                          fontsize=9, annotation_clip=False)
+            endpoints.append((end["mean"], end["environment_step"], label))
+        for rank, (value, step, label) in enumerate(sorted(endpoints)):
+            axis.annotate(label, (step, value),
+                          xytext=(18, (rank - (len(endpoints) - 1) / 2) * 18),
+                          textcoords="offset points", color=ink, fontsize=9,
+                          va="center", annotation_clip=False,
+                          arrowprops={"arrowstyle": "-", "color": grid, "linewidth": 0.8})
         for stage_index, (name, start) in sorted(stage_names.items()):
             if stage_index > 0:
                 axis.axvline(start, color=grid, linewidth=0.8)

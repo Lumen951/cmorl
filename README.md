@@ -49,12 +49,12 @@ Avalanche 提供 experience stream、适用的持续学习策略/插件和评价
 | M0，已实现 | 奖励 mask、诊断树、精确参照、入口地图 | 测试、入口一致性与文档检查通过 |
 | M0.5，已接入 | uv 锁定环境、Avalanche 固定数据回归 | 流/策略实际运行；缺失标签不参与梯度；仅评价已遇阶段 |
 | M1，已完成诊断版 | 在线 replay、GRU 向量 Q、动态头、target、奖励补全、ReDo/CBP | 小树三方法实际运行；数据边界与神经元状态操作测试通过 |
-| M2，FTN 已完成短运行与基线校准 | 正式 FTN-7、表格奖励模型、TOML/轨迹/checkpoint/绘图 | 三方法短运行和单种子 70k 校准完成；先查基线稳定性，再对齐完整协议与接 Grid |
+| M2，FTN 已完成三方法校准 | 正式 FTN-7、表格奖励模型、TOML/轨迹/checkpoint/绘图 | 三方法各完成 seed 1、70k 步；补测量与开发种子，再对齐完整协议与接 Grid |
 | M3 | 拟合分叉、旧偏好矩阵、奖励误差、随机替换及 LN/L2、参数研究 | 区分配置、奖励模型、探索和共享表示的影响 |
 | M4 | Hopper，随后 Ant | 接入偏好条件 actor/critic；四环境分别验收 |
 | M5 | 按结果设计新方法，必要时加入实际增宽 | 不预设 CBP 有保持保证；检验新增设计的独立作用 |
 
-正式推进以 [SPEC-004](docs/specs/004-core3-neuron-recycling.md) 为准；它调整早先的开发顺序。[FTN 数据盘点与实验安排](docs/runbook/ftn-experiment-plan.md) 给出已有数据、开发校准配置及正式实验前的缺口。已完成短诊断及单种子 70k 步 FTN 基线校准，见 [校准结果](docs/changelog/2026-12-04-ftn-calibration.md)；正式多种子实验尚未启动。任务与测量区别见 [FTN 说明](docs/wiki/ftn-task-and-measurement.md)。
+正式推进以 [SPEC-004](docs/specs/004-core3-neuron-recycling.md) 为准；它调整早先的开发顺序。[FTN 数据盘点与实验安排](docs/runbook/ftn-experiment-plan.md) 给出已有数据、开发校准配置及正式实验前的缺口。已完成三方法各 70k 步的 FTN 单种子比较，最终全集 regret 出现改善，但当前目标学习与旧目标保持的结果因条件而异，见 [三方法结果](docs/changelog/2026-12-04-ftn-three-methods.md)；首次基线另见 [校准记录](docs/changelog/2026-12-04-ftn-calibration.md)，正式多种子实验尚未启动。任务与测量区别见 [FTN 说明](docs/wiki/ftn-task-and-measurement.md)。
 
 ## 阅读入口
 
