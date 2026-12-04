@@ -6,7 +6,7 @@
 
 用户要求只做设备适配并调用 GPU 训练。本规格扩展 [SPEC-004](004-core3-neuron-recycling.md) 的执行设备与 [SPEC-006](006-experiment-tracking.md) 的设备记录，不改变任务、网络结构、采样、损失、替换规则或预算。不为使用 GPU 修改 batch、宽度、UTD 或开启混合精度。
 
-`ProbeConfig.device` 和 CLI `--device` 接受 cpu、mps、cuda、auto，默认 cpu 以保持既有行为。auto 按 CUDA→MPS→CPU 选择；显式请求不可用的设备会报错，不自动换成 CPU。CLI 在创建 run 前解析设备。
+`ProbeConfig.device` 和 CLI `--device` 接受 cpu、mps、cuda、auto，默认 cpu 以保持既有行为。auto 按 CUDA→MPS→CPU 的可用性选择，不代表性能优先；显式请求不可用的设备会报错，不自动换成 CPU。CLI 在创建 run 前解析设备。用户后续明确以同配置实测速度选择执行设备，本次小 FTN 选择 CPU；换模型或 batch 后重新测量，不假定任一后端始终更快。
 
 ## 设备与数据边界
 

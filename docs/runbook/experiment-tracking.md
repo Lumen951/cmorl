@@ -76,7 +76,7 @@ uv run --locked cmorl-core3-probe \
 
 ## 训练设备
 
-默认 `--device cpu`；Apple GPU 使用 `--device mps`，NVIDIA GPU 使用 `--device cuda`。`--device auto` 会按 CUDA、MPS、CPU 选择，显式选择不可用设备时报错。CPU/MPS 已实测，CUDA 路径本机未验证。
+默认 `--device cpu`；Apple GPU 使用 `--device mps`，NVIDIA GPU 使用 `--device cuda`。`--device auto` 会按 CUDA、MPS、CPU 选择，显式选择不可用设备时报错。CPU/MPS 已实测，CUDA 路径本机未验证。按用户要求，实际训练选择同配置测得更快的设备；auto 只按可用性选择，不会自动测速。本次 FTN 的小模型/batch 设置选用 CPU，改变规模后重新测量。
 
 ```sh
 uv run --locked cmorl-core3-probe \
