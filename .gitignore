@@ -1,0 +1,36 @@
+# Private development documentation and local agent configuration
+/docs/
+/AGENTS.md
+/CLAUDE.md
+/.claude/
+/.vscode/
+/scripts/check_docs.py
+
+# Environments, Python caches and build products
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+build/
+dist/
+
+# Experiment artifacts and downloaded assets
+/runs/
+/data/
+/datasets/
+/checkpoints/
+/artifacts/
+wandb/
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+
+# Local settings and credentials
+.DS_Store
+.env
+.env.*
+!.env.example

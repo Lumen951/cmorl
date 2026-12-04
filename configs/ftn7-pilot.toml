@@ -1,0 +1,38 @@
+# Official FTN-7 environment and stage sequence; short port verification only.
+# Four shared layers use width 64 here, versus the paper's 512.
+# Constant epsilon, immediate table updates and uniform Dirichlet preferences
+# differ from the official training schedule. No full reproduction claim.
+[training]
+environment = "ftn7"
+seed = 0
+steps_per_stage = 210
+width = 64
+batch_size = 32
+replay_capacity = 10000
+warmup = 64
+learning_rate = 0.0003
+gamma = 0.99
+evaluation_gamma = 1.0
+epsilon = 0.2
+target_interval = 1
+target_tau = 0.005
+eval_interval = 70
+updates_per_step = 1
+weight_decay = 0.0
+next_state_coefficient = 1.0
+train_reward_encoder_after_first = false
+
+[recycling]
+method = "none"
+period = 25
+threshold = 0.025
+replacement_rate = 0.005
+maturity = 20
+decay = 0.99
+
+[recording]
+tensorboard = true
+log_interval = 25
+checkpoints = false
+weight_histograms = false
+detailed_evaluation = false

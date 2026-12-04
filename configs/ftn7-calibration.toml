@@ -1,0 +1,39 @@
+# Development calibration, not a faithful CORE3 reproduction or final protocol.
+# 2,000 episodes per stage; 70,000 interactions / 69,685 Q updates per run.
+# Start with method=none to measure learning, elapsed time and disk usage.
+# Recycling values retain the earlier pilot settings for a controlled budget
+# extension. They are NOT selected hyperparameters; CBP was very aggressive.
+[training]
+environment = "ftn7"
+seed = 1
+steps_per_stage = 14000
+width = 64
+batch_size = 32
+replay_capacity = 10000
+warmup = 64
+learning_rate = 0.0003
+gamma = 0.99
+evaluation_gamma = 1.0
+epsilon = 0.2
+target_interval = 1
+target_tau = 0.005
+eval_interval = 700
+updates_per_step = 1
+weight_decay = 0.0
+next_state_coefficient = 1.0
+train_reward_encoder_after_first = false
+
+[recycling]
+method = "none"
+period = 25
+threshold = 0.025
+replacement_rate = 0.005
+maturity = 20
+decay = 0.99
+
+[recording]
+tensorboard = true
+log_interval = 100
+checkpoints = false
+weight_histograms = false
+detailed_evaluation = false
