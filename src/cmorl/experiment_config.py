@@ -5,6 +5,7 @@ from pathlib import Path
 import tomllib
 
 from .plasticity import RecyclingConfig
+from .diagnostics import DiagnosticsConfig
 
 
 @dataclass(frozen=True)
@@ -27,21 +28,23 @@ def read_config(path):
     from .core3_probe import ProbeConfig
     with Path(path).open("rb") as handle:
         document = tomllib.load(handle)
-    unknown = set(document) - {"training", "recycling", "recording"}
+    unknown = set(document) - {"training", "recycling", "recording", "diagnostics"}
     if unknown:
         raise ValueError(f"Unknown configuration sections: {sorted(unknown)}")
     sections = {}
-    for name, schema in (("training", ProbeConfig), ("recycling", RecyclingConfig), ("recording", RecordingConfig)):
+    for name, schema in (("training", ProbeConfig), ("recycling", RecyclingConfig),
+                         ("recording", RecordingConfig), ("diagnostics", DiagnosticsConfig)):
         values = document.get(name, {})
         if not isinstance(values, dict):
             raise ValueError(f"{name} must be a TOML table")
-        allowed = {item.name for item in fields(schema)} - ({"recycling"} if name == "training" else set())
+        allowed = {item.name for item in fields(schema)} - ({"recycling", "diagnostics"} if name == "training" else set())
         unknown = set(values) - allowed
         if unknown:
             raise ValueError(f"Unknown {name} fields: {sorted(unknown)}")
         sections[name] = values
     try:
-        config = ProbeConfig(**sections["training"], recycling=RecyclingConfig(**sections["recycling"]))
+        config = ProbeConfig(**sections["training"], recycling=RecyclingConfig(**sections["recycling"]),
+                             diagnostics=DiagnosticsConfig(**sections["diagnostics"]))
         recording = RecordingConfig(**sections["recording"])
     except (TypeError, ValueError) as error:
         raise ValueError(f"Invalid configuration: {error}") from error

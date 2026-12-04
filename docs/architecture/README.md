@@ -32,12 +32,14 @@
 | `experiment_config.py`、`experiment_cli.py` | 严格 TOML、显式 CLI 覆盖与新 run 目录 | 禁止未知字段和覆盖旧记录 |
 | `tracking.py` | Git 版本/代码哈希、CSV/事件/标量/摘要；可选 checkpoint | 不复制源码，不负责算法或对外上传 |
 | `analysis.py` | 新 run/旧 JSON 导出、按 seed 统计、PNG/SVG/PDF | 旧 JSON 只提供已有评价；不补造训练日志 |
+| `diagnostics.py` | 固定偏好/路径、梯形积分、soft 策略期望、固定 Q 与补全审计 | 默认关闭，完整奖励只用于评价；不改训练更新 |
+| `avalanche_diagnostics.py` | 实际 Avalanche 偏好任务流评价、独立教师三分支拟合 | CPU 副本、RNG/Adam 隔离、固定两维教师；跨阶段结构变化仍是混杂 |
 
 训练器只接收状态维度、阶段身份和带 mask 的转移。完整叶奖励只由环境和评价器使用，预测奖励不写回 replay。每阶段新头加入优化器，target 对齐在线网络；旧奖励头冻结，奖励编码器与状态头在首阶段后默认冻结。显式配置可继续训练奖励编码器，作为消融；FTN 则用跨阶段保留的表格模型，只写入观察过的奖励。
 
 神经元操作先重采样全部入边，再统一清零全部出边，避免相邻层回收相互覆盖。对应 Adam moments 清零而参数级 step 保留；target 复制修改切片，其余按配置执行周期硬更新或软更新。选择和扰动写入结果。
 
-后续依次对齐 FTN 完整协议、接入 Grid、拟合分叉/奖励误差/强基线、Hopper/Ant、参数研究与新方法。首版未建立 `agents/`、`reward_models/`、`diagnostics/`、`experiments/` 空目录；相关类暂集中在上述文件，随复杂度拆分。
+[SPEC-008](../specs/008-ftn-diagnostics.md) 已增量接入固定教师拟合、固定偏好评价与补全审计；拟合使用真实 Avalanche Naive，完整奖励只存在于评价副本中。后续继续对齐 FTN 完整协议、接入 Grid、完善年龄/结构控制与强基线、Hopper/Ant、参数研究与新方法。首版未建立 `agents/`、`reward_models/`、`diagnostics/`、`experiments/` 空目录；相关类暂集中在上述文件，随复杂度拆分。
 
 ## 重置和扩展的实现风险
 

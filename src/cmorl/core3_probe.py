@@ -13,6 +13,7 @@ import torch
 from torch.nn import functional as F
 
 from .envs import DEFAULT_SCHEDULE, MaskedTree, TreeDefinition
+from .diagnostics import DiagnosticsConfig, FTNDiagnostics, gradient_diagnostics
 from .devices import (DEVICE_CHOICES, accelerator_rng_state, device_metadata, isolated_rng,
                       resolve_device, set_accelerator_rng_state, synchronize)
 from .evaluation import evaluate, preference_grid
@@ -44,6 +45,7 @@ class ProbeConfig:
     target_tau: float = 1.0
     evaluation_gamma: float = 1.0
     recycling: RecyclingConfig = field(default_factory=RecyclingConfig)
+    diagnostics: DiagnosticsConfig = field(default_factory=DiagnosticsConfig)
 
     def __post_init__(self):
         if type(self.seed) is not int or self.seed < 0:
@@ -52,6 +54,10 @@ class ProbeConfig:
             raise ValueError(f"Device must be one of {DEVICE_CHOICES}")
         if self.environment not in ("diagnostic_tree", "ftn7"):
             raise ValueError("Environment must be diagnostic_tree or ftn7")
+        if not isinstance(self.diagnostics, DiagnosticsConfig):
+            raise ValueError("Diagnostics must be a DiagnosticsConfig")
+        if self.diagnostics.enabled and self.environment != "ftn7":
+            raise ValueError("Extended diagnostics currently require ftn7")
         if type(self.train_reward_encoder_after_first) is not bool:
             raise ValueError("Reward encoder flag must be boolean")
         for name in ("steps_per_stage", "width", "batch_size", "replay_capacity", "warmup",
@@ -192,9 +198,34 @@ class TreeAgent:
             next_q = candidates[torch.arange(config.batch_size, device=self.device), best]
             targets = bellman_target(rewards, next_q, terminated, config.gamma)
         self.q_optimizer.zero_grad(set_to_none=True)
-        q_loss = F.mse_loss(self.q(states, actions, preferences), targets)
+        q_prediction = self.q(states, actions, preferences)
+        q_loss = F.mse_loss(q_prediction, targets)
         q_loss.backward()
+        diagnostic_values = {}
+        inspect_update = config.diagnostics.enabled and (self.update_count + 1) % config.diagnostics.gradient_interval == 0
+        if inspect_update:
+            diagnostic_values = gradient_diagnostics(self.q)
+            residual = (q_prediction.detach() - targets).abs()
+            diagnostic_values.update({"diagnostics/td_abs_mean": float(residual.mean()),
+                                      "diagnostics/td_abs_max": float(residual.max()),
+                                      "diagnostics/completed_reward_fraction": float((~mask).float().mean())})
+            unrecorded, missing = 0, 0
+            if self.reward_table is not None:
+                for item in transitions:
+                    if item.terminated:
+                        entry = self.reward_table.values.get((item.state, item.action), {})
+                        for index, name in enumerate(self.stage.known_ids):
+                            if not item.reward.observed_mask[index]:
+                                missing += 1
+                                unrecorded += name not in entry
+                diagnostic_values["diagnostics/unrecorded_terminal_completion_count"] = unrecorded
+                diagnostic_values["diagnostics/missing_terminal_label_count"] = missing
+            parameters_before = [parameter.detach().clone() for parameter in self.q.parameters()]
         self.q_optimizer.step()
+        if inspect_update:
+            diagnostic_values["diagnostics/optimizer_parameter_delta_l2"] = sum(
+                float((parameter.detach() - previous).square().sum())
+                for parameter, previous in zip(self.q.parameters(), parameters_before)) ** 0.5
         self.update_count += 1
         with torch.no_grad():
             before = self.q(states, actions, preferences).clone()
@@ -209,7 +240,7 @@ class TreeAgent:
                 for target_parameter, online_parameter in zip(self.target.parameters(), self.q.parameters()):
                     target_parameter.lerp_(online_parameter, config.target_tau)
         return {"q_loss": float(q_loss.detach()), "observed_reward_mse": float(reward_loss.detach()),
-                "dynamics_mse": float(dynamics_loss.detach())}, event
+                "dynamics_mse": float(dynamics_loss.detach()), **diagnostic_values}, event
 
     def training_state(self):
         return {
@@ -236,6 +267,7 @@ def restore_agent(state, *, device=None):
     if device is not None:
         config["device"] = device
     config["recycling"] = RecyclingConfig(**config["recycling"])
+    config["diagnostics"] = DiagnosticsConfig(**config.get("diagnostics", {}))
     config = ProbeConfig(**config)
     agent = TreeAgent(state["state_size"], config)
     objectives = state["objective_ids"]
@@ -357,6 +389,17 @@ def _run(config, definition, schedule, source, tracker):
     agent = TreeAgent(2 ** (definition.depth + 1) - 1, config)
     records, events = [], []
     total_steps = 0
+    diagnostics = FTNDiagnostics(config.diagnostics, definition, config.gamma) if config.diagnostics.enabled else None
+    diagnostic_summary = {"enabled": True, "evaluation_engine": "avalanche" if config.diagnostics.avalanche else "project",
+                          "fitting_results": []} if diagnostics is not None else None
+
+    def record_diagnostics(stage_index):
+        if diagnostics is None:
+            return
+        record = diagnostics.evaluate(agent, stage_index)
+        diagnostic_summary["last_scalars"] = record["scalars"]
+        if tracker is not None:
+            tracker.diagnostic(record)
     for stage_index, stage in enumerate(schedule):
         agent.start_stage(stage)
         env = MaskedTree(definition, stage)
@@ -369,6 +412,7 @@ def _run(config, definition, schedule, source, tracker):
                                 environment_step=total_steps, update=agent.update_count)
             tracker.event({"type": "stage_start", "known_ids": stage.known_ids, "active_ids": stage.active_ids})
             tracker.evaluation(curve[-1])
+        record_diagnostics(stage_index)
         next_evaluation = config.eval_interval
         losses = None
         updates_before = agent.update_count
@@ -410,6 +454,15 @@ def _run(config, definition, schedule, source, tracker):
                 next_evaluation += config.eval_interval
                 if tracker is not None:
                     tracker.evaluation(curve[-1])
+                record_diagnostics(stage_index)
+        if diagnostics is not None and config.diagnostics.avalanche and config.diagnostics.fitting_updates:
+            from .avalanche_diagnostics import run_fitting_probe
+            fitting = run_fitting_probe(agent, seed=config.diagnostics.seed,
+                                        samples=config.diagnostics.fitting_samples,
+                                        updates=config.diagnostics.fitting_updates)
+            diagnostic_summary["fitting_results"].append({"stage": stage.name, "result": fitting})
+            if tracker is not None:
+                tracker.diagnostic({"type": "avalanche_fitting", "result": fitting})
         if tracker is not None and tracker.config["recording"]["checkpoints"]:
             tracker.checkpoint(agent.training_state(), stage_index)
         records.append({
@@ -431,7 +484,9 @@ def _run(config, definition, schedule, source, tracker):
         "versions": {package: version(package) for package in ("torch", "numpy", "avalanche-lib")},
         "code_version": tracker.manifest["code"] if tracker is not None else "unsnapshotted_direct_api_run",
         "training_engine": "project_online_rl",
-        "avalanche_role": "separate_fixed_data_probe_not_online_training_engine",
+        "avalanche_role": ("fixed_preference_policy_evaluation_and_isolated_fitting"
+                           if config.diagnostics.enabled and config.diagnostics.avalanche
+                           else "separate_fixed_data_probe_not_online_training_engine"),
         "limitations": (["not_full_core3_reproduction", "per_transition_table_update_not_official_model_schedule",
                           "uniform_dirichlet_preferences_no_three_extra_relabels",
                           "constant_epsilon_no_gradient_clipping_stage_target_hard_sync"]
@@ -441,6 +496,7 @@ def _run(config, definition, schedule, source, tracker):
                             "short_run_does_not_establish_plasticity_loss_or_method_superiority"],
         "environment_steps": total_steps, "gradient_updates": agent.update_count,
         "recycling": agent.recycler.describe(), "recycling_events": events, "results": records,
+        **({"diagnostics": diagnostic_summary} if diagnostic_summary is not None else {}),
     }
 
 

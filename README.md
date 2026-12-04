@@ -40,7 +40,7 @@ FTN-7 数据获取、[TOML 配置](configs/ftn7-pilot.toml)、`cmorl-plot` 的 C
 
 ## Avalanche 与 MORL 的分工
 
-Avalanche 提供 experience stream、适用的持续学习策略/插件和评价组织；本项目适配环境交互、向量奖励、偏好、缺失标签、Envelope/Bellman 更新、奖励补全和 MORL 指标。不会把分类 accuracy/forgetting 直接用作奖励回归或控制指标。详见 [接入规格](docs/specs/003-uv-avalanche.md)。
+Avalanche 提供 experience stream、适用的持续学习策略/插件和评价组织；本项目适配环境交互、向量奖励、偏好、缺失标签、Envelope/Bellman 更新、奖励补全和 MORL 指标。除原奖励回归外，[FTN 诊断](docs/specs/008-ftn-diagnostics.md) 已实际调用 Naive.eval 与 Regret/Utility 插件评价固定偏好，并通过 Naive 训练独立教师下的三种隔离拟合分支；诊断不回写主训练。不会把分类 accuracy/forgetting 直接用作奖励回归或控制指标。详见 [接入规格](docs/specs/003-uv-avalanche.md)。
 
 ## 下一步开发次序
 

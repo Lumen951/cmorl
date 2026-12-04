@@ -10,6 +10,8 @@
 
 输入配置使用 TOML，保存到 `configs/`；每次运行另存完整解析参数和 SHA-256。保留旧 JSON 摘要兼容性，但不能依赖训练结束后一次写 JSON 来记录轨迹。
 
+[SPEC-008](008-ftn-diagnostics.md) 增量加入默认关闭的 diagnostics 配置与 evaluation/diagnostics.jsonl，保存固定偏好路径、补全审计及真实 Avalanche 评价/拟合结果。它不改变本规格的源码、checkpoint 或历史结果保存规则。
+
 ## 产物协议
 
 每次运行独占新目录 `runs/<run-id>/`，已有目录拒绝使用。目录包含：

@@ -87,6 +87,11 @@ class RunTracker:
                 if split == "train" or self.options.get("detailed_evaluation", False):
                     records = "events.jsonl" if split == "train" else "records.jsonl"
                     self.handles[split] = (self.directory / split / records).open("x", encoding="utf-8")
+            if resolved_config.get("diagnostics", {}).get("enabled", False):
+                self.handles["diagnostics"] = (self.directory / "evaluation" / "diagnostics.jsonl").open("x", encoding="utf-8")
+                self.manifest["diagnostics"] = {"evaluation_engine": "avalanche" if resolved_config["diagnostics"]["avalanche"] else "project",
+                                                "privileged_data_scope": "evaluation_only",
+                                                "fitting_branch_writeback": False}
             if tensorboard:
                 from torch.utils.tensorboard import SummaryWriter
                 self.writer = SummaryWriter(log_dir=str(self.directory / "tensorboard"), flush_secs=10)
@@ -163,6 +168,12 @@ class RunTracker:
             self.writer.flush()
         self._write_manifest()
 
+    def diagnostic(self, record):
+        self.handles["diagnostics"].write(json.dumps({**self.context, **record}, allow_nan=False) + "\n")
+        self.handles["diagnostics"].flush()
+        self.scalars("evaluation", record.get("scalars", {}), force_tensorboard=True)
+        self._write_manifest()
+
     def network_diagnostics(self, agent):
         scalars = {}
         for index, activation in enumerate(agent.q.shared.activations):
@@ -198,6 +209,8 @@ class RunTracker:
                                                               if key != "preferences"}
                                                       for name, group in stage["curve"][-1]["evaluation"].items()}}
                                 for stage in result["results"]])
+        if "diagnostics" in result:
+            compact["diagnostics"] = result["diagnostics"]
         with (self.directory / "summary.json").open("x", encoding="utf-8") as handle:
             json.dump(compact, handle, indent=2, allow_nan=False)
             handle.write("\n")

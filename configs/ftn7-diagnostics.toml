@@ -1,0 +1,50 @@
+# Bounded measurement batch. It is separate from the 70k calibration.
+# Training rule unchanged; diagnostics never write back to online parameters.
+[training]
+environment = "ftn7"
+device = "cpu"
+seed = 1
+steps_per_stage = 2100
+width = 64
+batch_size = 32
+replay_capacity = 10000
+warmup = 64
+learning_rate = 0.0003
+gamma = 0.99
+evaluation_gamma = 1.0
+epsilon = 0.2
+target_interval = 1
+target_tau = 0.005
+eval_interval = 350
+updates_per_step = 1
+weight_decay = 0.0
+next_state_coefficient = 1.0
+train_reward_encoder_after_first = false
+
+[recycling]
+method = "none"
+period = 25
+threshold = 0.025
+replacement_rate = 0.005
+maturity = 20
+decay = 0.99
+
+[diagnostics]
+enabled = true
+pair_resolution = 20  # Nested grids: 21 and 41 points, including endpoints.
+simplex_samples = 64  # Fixed Dirichlet(1) panels for every encountered prefix.
+probe_samples = 64    # Fixed states/actions with first-pair preferences.
+gradient_interval = 25
+margin_threshold = 0.02
+softmax_temperature = 0.1  # Auxiliary exact policy evaluation, not a training policy.
+fitting_samples = 64
+fitting_updates = 20  # Per branch; 3 isolated Avalanche branches at each stage end.
+avalanche = true
+seed = 271828       # Independent of training seeds; same panels for all methods.
+
+[recording]
+tensorboard = true
+log_interval = 25
+checkpoints = false
+weight_histograms = false
+detailed_evaluation = false

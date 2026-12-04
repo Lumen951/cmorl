@@ -69,9 +69,9 @@ AGENTS.md 与 CLAUDE.md 内容必须完全一致；修改时同步维护，检�
 | --- | --- |
 | 工程环境 | uv 管理依赖与入口；CPU/MPS 已实测，CUDA 待验；暂无 hooks/CI |
 | 诊断基础 | 目标 mask、二叉树、精确效用与 regret、可复现 smoke |
-| Avalanche 接入 | 固定转移奖励回归、Naive experience stream 与 loss 评价 |
+| Avalanche 接入 | 固定奖励回归、FTN 固定偏好评价与隔离拟合；实际 Naive/插件指标 |
 | 在线 MORL | 小树短诊断与 FTN-7 三方法各 70k 步单种子比较完成；完整协议及其余环境待接入 |
 | 实验记录 | Git 记录源码；run 只保存配置/指标/哈希/标量，可选 checkpoint |
-| 可塑性研究 | Q 共享层 ReDo/CBP 已接入短诊断；保持能力、配置与新方法待研究 |
+| 可塑性研究 | Q 共享层 ReDo/CBP 与固定教师三分支诊断已接入；机制、配置与新方法待研究 |
 
 研究问题见 [研究蓝图](docs/wiki/blue-print/CMORL研究路线.md)，开发顺序见 [README](README.md)，交接见 [变更记录](docs/changelog/README.md)。

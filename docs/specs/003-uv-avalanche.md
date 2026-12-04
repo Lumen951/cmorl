@@ -28,6 +28,10 @@ AGENTS.md 与 CLAUDE.md 内容逐字节一致，均 ≤120 行，包含仓库地
 
 这是固定数据持续回归诊断，不是在线 RL、目标拟合能力完整探针或 CORE3 复现。后续将 reward-regression loss 矩阵与在线控制效用矩阵分开。
 
+## FTN 诊断增量
+
+[SPEC-008](008-ftn-diagnostics.md) 扩展本规格的首个使用场景：Avalanche 另负责固定偏好任务流上的真实策略评价，以及独立合成教师下的三种隔离拟合训练分支。原奖励回归入口保留；在线环境交互与向量 Bellman 更新仍由项目实现。完整奖励只进入特权评价，不进入拟合教师或主训练。
+
 ## 后续研究分工
 
 Avalanche 承担 experience stream、适用的持续学习策略/插件、日志和诊断组织。本项目承担环境交互、向量奖励、偏好采样、缺失目标、Bellman/Envelope 更新、奖励补全及 MORL 指标。PyPI 的 `rl` extra 只有 gym 依赖，不能据此断言包含完整可用的 CMORL 训练器。

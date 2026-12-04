@@ -2,6 +2,7 @@
 
 记录实际完成内容、验证与限制；研究假设不是实验结果。
 
+- [2026-12-04：分层诊断与真实 Avalanche 评价接入](2026-12-04-diagnostics-integration.md)
 - [2026-12-04：FTN 曲线跳变与 Avalanche 调用核查](2026-12-04-ftn-stability.md)
 - [2026-12-04：FTN 三方法单种子 70k 比较](2026-12-04-ftn-three-methods.md)
 - [2026-12-04：MPS 设备适配与 GPU 训练](2026-12-04-gpu-device.md)

@@ -58,6 +58,21 @@ uv run --locked cmorl-plot \
 
 旧 JSON 也可作为 `--runs` 输入，例如 `runs/core3-neuron-pilot-20261203T183422/cbp.json`。只能导出当时保存的评价采样点，不能补造 loss、权重或 checkpoint。旧的可训练奖励编码器运行与后来的默认冻结版本必须分开比较；这些差异由配置检查识别。
 
+## FTN 分层诊断与 Avalanche
+
+[诊断配置](../../configs/ftn7-diagnostics.toml) 使用五阶段各 2,100 步、每 350 步评价，总计每方法 10,500 环境步；这是独立测量批次，不能与 70k 校准混合末值。TOML 的 diagnostics 节默认关闭，显式开启后新增 evaluation/diagnostics.jsonl，记录逐偏好终点、动作分差、固定探针和包的实际指标名称。密集目标对格点为 21/41 点；各已遇目标前缀保留同一组随机偏好，以便跨阶段比较固定条件。梯形积分与格点均值分别记录。
+
+```sh
+uv run --locked cmorl-core3-probe \
+  --config configs/ftn7-diagnostics.toml \
+  --ftn-data runs/assets/core3-ftn-17473bc2-20261203/fruit_data.py \
+  --method none --seed 1
+```
+
+Avalanche 的 evaluation experience 对应固定偏好组，使用真实 Naive.eval 与自定义 Regret/Utility 指标；每阶段末再用独立教师进行三分支固定数据拟合。分支由 Naive 实际训练，每个 20 次全量 batch 更新，不改主网络或 optimizer。输入/教师跨阶段保持，但 GRU 序列变长，因此不能只靠这组拟合宣布塑性丧失。诊断数学口径和隔离要求见 [SPEC-008](../specs/008-ftn-diagnostics.md)。
+
+TensorBoard 的 evaluation/diagnostics 下可查看固定 pair/prefix 的 regret、soft_anchor 辅助策略、fixed_probe Q 误差和 reward 终点覆盖；train/diagnostics 下可查看梯度范数与参数更新量。拟合分支的逐更新 loss 和 Avalanche 指标保存在 JSONL/summary，拟合更新数不能加到在线环境步或在线梯度更新数中。完整奖励只写入评价，不进入 train 或 checkpoint；默认仍不保存 sources 或权重。
+
 ## FTN-7 数据与短运行
 
 显式获取固定来源数据到新的下载目录，随后运行：
