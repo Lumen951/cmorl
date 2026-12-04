@@ -2,6 +2,7 @@
 
 以中文记录文献分析、候选机制、反证条件与未定案设计；构想成熟后才转成开发规格。
 
+- [FTN 任务与三类能力的测量](ftn-task-and-measurement.md)：任务定义、保持/新学习/折中的区别，以及塑性结论需要的对照。
 - [CMORL 研究路线与文献边界](blue-print/CMORL研究路线.md)：奖励模型漂移、偏好条件塑性、稳定性与可塑性的联合评价。
 - [第一阶段：CORE3 神经元再生](../specs/004-core3-neuron-recycling.md)：已确定研究目标；先比较 ReDo/CBP，后续新方法依实验发现推进。
 - [实验协议](../specs/002-experiment-protocol.md)：评价、拟合诊断、统计与资源要求；完整实验尚未执行。
