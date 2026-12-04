@@ -2,6 +2,8 @@
 
 Adam moments are reset by slice; its per-parameter step counter is retained.
 Target slices are copied after recycling. These are explicit project choices.
+Selection, age/utility statistics and replacement RNG stay on CPU; only reduced
+activity/outgoing vectors cross back from the model device for this control path.
 """
 
 from dataclasses import asdict, dataclass
@@ -38,46 +40,54 @@ def _clear_moments(optimizer, parameter, indices, dimension):
     for name in ("exp_avg", "exp_avg_sq", "max_exp_avg_sq", "momentum_buffer"):
         state = optimizer.state.get(parameter, {}).get(name)
         if state is not None:
-            state.index_fill_(dimension, indices, 0)
+            state.index_fill_(dimension, indices.to(state.device), 0)
 
 
 @torch.no_grad()
 def recycle_units(model, target, optimizer, selections, generator):
     """Apply all incoming resets before outgoing zeros, including adjacent layers."""
-    # Model is explicitly restricted to this topology and CPU diagnostic runner.
     for layer_index, indices in selections.items():
         incoming = model.shared.layers[layer_index]
         bound = 1 / sqrt(incoming.in_features)
-        incoming.weight[indices] = torch.empty(
-            len(indices), incoming.in_features
-        ).uniform_(-bound, bound, generator=generator)
-        incoming.bias[indices] = torch.empty(len(indices)).uniform_(
-            -bound, bound, generator=generator
-        )
+        # CPU draws preserve the dedicated generator's sequence on every device.
+        incoming.weight[indices.to(incoming.weight.device)] = torch.empty(
+            len(indices), incoming.in_features, device="cpu"
+        ).uniform_(-bound, bound, generator=generator).to(incoming.weight)
+        incoming.bias[indices.to(incoming.bias.device)] = torch.empty(
+            len(indices), device="cpu"
+        ).uniform_(-bound, bound, generator=generator).to(incoming.bias)
         _clear_moments(optimizer, incoming.weight, indices, 0)
         _clear_moments(optimizer, incoming.bias, indices, 0)
     for layer_index, indices in selections.items():
         for consumer in model.consumers(layer_index):
-            consumer.weight.index_fill_(1, indices, 0)
+            consumer.weight.index_fill_(1, indices.to(consumer.weight.device), 0)
             _clear_moments(optimizer, consumer.weight, indices, 1)
     # Copy only changed slices after both passes; preserve other target weights.
     for layer_index, indices in selections.items():
         source, destination = model.shared.layers[layer_index], target.shared.layers[layer_index]
-        destination.weight[indices] = source.weight[indices]
-        destination.bias[indices] = source.bias[indices]
+        for source_parameter, target_parameter in (
+            (source.weight, destination.weight), (source.bias, destination.bias)
+        ):
+            target_parameter[indices.to(target_parameter.device)] = source_parameter[
+                indices.to(source_parameter.device)
+            ].to(target_parameter)
         for source_consumer, target_consumer in zip(
             model.consumers(layer_index), target.consumers(layer_index)
         ):
-            target_consumer.weight[:, indices] = source_consumer.weight[:, indices]
+            target_consumer.weight[:, indices.to(target_consumer.weight.device)] = (
+                source_consumer.weight[:, indices.to(source_consumer.weight.device)]
+                .to(target_consumer.weight)
+            )
 
 
 class NeuronRecycler:
     def __init__(self, model, config: RecyclingConfig, seed: int):
         self.config = config
-        self.generator = torch.Generator().manual_seed(seed)
-        self.ages = [torch.zeros(layer.out_features, dtype=torch.long)
+        self.generator = torch.Generator(device="cpu").manual_seed(seed)
+        self.ages = [torch.zeros(layer.out_features, dtype=torch.long, device="cpu")
                      for layer in model.shared.layers]
-        self.utilities = [torch.zeros(layer.out_features) for layer in model.shared.layers]
+        self.utilities = [torch.zeros(layer.out_features, device="cpu")
+                          for layer in model.shared.layers]
         self.budgets = [0.0 for _ in model.shared.layers]
         self.replaced = [0 for _ in model.shared.layers]
         self.last_scores = []
@@ -98,12 +108,13 @@ class NeuronRecycler:
                 "rng_state": self.generator.get_state()}
 
     def load_state_dict(self, state):
-        self.ages = [value.clone() for value in state["ages"]]
-        self.utilities = [value.clone() for value in state["utilities"]]
+        # Checkpoint map_location may have moved these control tensors to the GPU.
+        self.ages = [value.detach().cpu().clone() for value in state["ages"]]
+        self.utilities = [value.detach().cpu().clone() for value in state["utilities"]]
         self.budgets = list(state["budgets"])
         self.replaced = list(state["replaced"])
         self.last_scores = state["last_scores"]
-        self.generator.set_state(state["rng_state"])
+        self.generator.set_state(state["rng_state"].cpu())
 
     @torch.no_grad()
     def step(self, model, target, optimizer, update):
@@ -112,7 +123,7 @@ class NeuronRecycler:
         selections = {}
         scores = []
         for layer_index, activation in enumerate(model.shared.activations):
-            activity = activation.abs().mean(0)
+            activity = activation.abs().mean(0).cpu()
             score = activity / activity.mean().clamp_min(1e-12)
             scores.append(score.tolist())
             if self.config.method == "redo":
@@ -124,7 +135,7 @@ class NeuronRecycler:
                 age, utility = self.ages[layer_index], self.utilities[layer_index]
                 age.add_(1)
                 outgoing = sum(consumer.weight.abs().sum(0)
-                               for consumer in model.consumers(layer_index))
+                               for consumer in model.consumers(layer_index)).cpu()
                 utility.mul_(self.config.decay).add_(
                     activity * outgoing, alpha=1 - self.config.decay
                 )

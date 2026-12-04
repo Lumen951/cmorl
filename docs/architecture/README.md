@@ -26,7 +26,8 @@
 | `replay.py` | 阶段清空、有界原始转移，校验可见标签 | 仅阶段 replay；无历史记忆 |
 | `networks.py` | 小树两层 MLP；FTN 坐标/ID 偏好 GRU、四层 MLP 与动作输出头 | 共享宽度可配置，pilot 不等于论文全部设置 |
 | `ftn.py`、`reward_memory.py` | 固定官方 FTN 数据的校验/解析、阶段日程和持久奖励表 | 数据不随源码分发，表即时更新时序与原版不同 |
-| `plasticity.py` | Q MLP 的 ReDo/CBP，全部消费者、Adam 切片与 target 切片 | 固定宽度 CPU Linear/ReLU；无净增宽 |
+| `plasticity.py` | Q MLP 的 ReDo/CBP，全部消费者、Adam 切片与 target 切片 | CPU/MPS Linear/ReLU 已实测，CUDA 待验；控制统计在 CPU，无净增宽 |
+| `devices.py` | 显式设备选择、同步计时与加速器 RNG 隔离 | 不更改训练算法；GPU 不保证比 CPU 快 |
 | `core3_probe.py` | 在线交互、奖励补全、向量 Bellman、固定偏好与训练状态重建 | 小树/FTN；无 HV/SP、拟合分叉或自动 resume CLI |
 | `experiment_config.py`、`experiment_cli.py` | 严格 TOML、显式 CLI 覆盖与新 run 目录 | 禁止未知字段和覆盖旧记录 |
 | `tracking.py` | Git 版本/代码哈希、CSV/事件/标量/摘要；可选 checkpoint | 不复制源码，不负责算法或对外上传 |

@@ -13,9 +13,10 @@ class TableRewardMemory:
             if value is not None:
                 entry[objective] = value
 
-    def predict(self, transitions, objective_ids):
+    def predict(self, transitions, objective_ids, *, device="cpu"):
         return torch.tensor([[self.values.get((item.state, item.action), {}).get(objective, 0.0)
-                              for objective in objective_ids] for item in transitions], dtype=torch.float32)
+                              for objective in objective_ids] for item in transitions],
+                            dtype=torch.float32, device=device)
 
     def state_dict(self):
         return [{"state": state, "action": action, "rewards": dict(rewards)}

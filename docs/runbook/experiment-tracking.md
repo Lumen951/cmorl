@@ -74,9 +74,22 @@ uv run --locked cmorl-core3-probe \
 
 当前 FTN 使用正式深度、叶奖励和五阶段序列；Q 用坐标状态、目标 ID/偏好 GRU、四层共享 MLP、动作输出头，并保留跨阶段奖励表。pilot 每阶段 210 步、共享宽度 64，其他训练时序也有偏离；结果标为 `ftn7_core3_port_pilot`，不能称为完整论文复现。
 
+## 训练设备
+
+默认 `--device cpu`；Apple GPU 使用 `--device mps`，NVIDIA GPU 使用 `--device cuda`。`--device auto` 会按 CUDA、MPS、CPU 选择，显式选择不可用设备时报错。CPU/MPS 已实测，CUDA 路径本机未验证。
+
+```sh
+uv run --locked cmorl-core3-probe \
+  --config configs/ftn7-calibration.toml --device mps \
+  --ftn-data runs/assets/core3-ftn-17473bc2-20261203/fruit_data.py \
+  --method none --seed 1
+```
+
+TOML 的 training 节也可设置 `device`。manifest 记录实际设备和 Q/target 的参数设备；GPU 运行应检查参数设备确实是 GPU，而不只检查命令行。环境交互与回收统计在 CPU；模型前后向、参数/优化器切片在所选设备。本轮不启用 MPS fallback。计时包含设备同步；小模型、batch=32 的实测 MPS 比 CPU 慢，不能直接宣称加速，详见 [设备记录](../changelog/2026-12-04-gpu-device.md)。
+
 ## checkpoint 与失败记录
 
-显式开启 `--save-checkpoints` 后，阶段末保存模型、target、优化器、当前 replay、奖励表或神经奖励模型、CBP 统计及随机数状态。可信的本地产物可用 `torch.load(path, weights_only=True)` 和 `restore_agent(state)` 重建，测试覆盖恢复后的相同更新。当前没有 `--resume`，不声称能够自动从任意中间环境步继续训练。
+显式开启 `--save-checkpoints` 后，阶段末保存模型、target、优化器、当前 replay、奖励表或神经奖励模型、CBP 统计及随机数状态。可信的本地产物可用 `torch.load(path, map_location="cpu", weights_only=True)` 和 `restore_agent(state)` 重建；显式 `restore_agent(state, device="cpu")` 可在 CPU 重建 GPU 状态，测试覆盖恢复后的相同更新。当前没有 `--resume`，不声称能够自动从任意中间环境步继续训练。
 
 运行失败或可捕获中断时写入 manifest，保留已落盘指标；不要删除失败运行再只统计成功者。阶段间没有额外快照，机器断电或强制杀进程也不能保证最后状态写出。manifest 记录代码文件哈希、Git commit 和 dirty 状态，不复制源码。正式实验前先提交改动，并用 `git status --short` 确认干净；运行后核对 manifest 的 commit 非空且 dirty=false。哈希可以识别代码是否相同，不能还原未提交代码。历史无 Git 的结果保持原标记，不能事后补填新 commit。
 

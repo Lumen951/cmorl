@@ -15,6 +15,8 @@ from uuid import uuid4
 
 import tomli_w
 
+from .devices import device_metadata
+
 
 SCALAR_FIELDS = ("run_id", "environment", "method", "seed", "stage_index", "stage",
                  "stage_step", "environment_step", "update", "metric", "value", "wall_seconds")
@@ -55,7 +57,8 @@ class RunTracker:
             "started_at": utc_now(), "config_sha256": config_digest(resolved_config),
             "command": list(command if command is not None else sys.argv),
             "config_source": str(config_source) if config_source else None,
-            "python": platform.python_version(), "platform": platform.platform(), "device": "cpu",
+            "python": platform.python_version(), "platform": platform.platform(),
+            **device_metadata(resolved_config.get("device", "cpu")),
             "versions": {name: version(name) for name in ("torch", "numpy", "tensorboard", "avalanche-lib")},
             "seed_roles": {"initialization": resolved_config["seed"],
                            "recycling": resolved_config["seed"] + 1000,
@@ -184,7 +187,7 @@ class RunTracker:
 
     def summary(self, result):
         compact = {key: result[key] for key in ("purpose", "environment_steps", "gradient_updates",
-                                                "wall_seconds", "limitations")}
+                                                "wall_seconds", "limitations", "device", "model_parameter_devices")}
         compact.update(schema_version=3, run_id=self.run_id, config_file="config.resolved.toml",
                        config_sha256=self.manifest["config_sha256"],
                        recycling={key: value for key, value in result["recycling"].items()

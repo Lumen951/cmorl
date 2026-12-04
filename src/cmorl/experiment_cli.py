@@ -21,6 +21,7 @@ def main():
     for flag in ("redo-threshold", "cbp-rate", "cbp-decay", "weight-decay"):
         parser.add_argument(f"--{flag}", type=float)
     parser.add_argument("--environment", choices=("diagnostic_tree", "ftn7"))
+    parser.add_argument("--device", choices=("cpu", "mps", "cuda", "auto"))
     parser.add_argument("--method", choices=("none", "redo", "cbp"))
     parser.add_argument("--train-reward-encoder", action="store_true", default=None)
     parser.add_argument("--no-tensorboard", action="store_true")
@@ -36,7 +37,7 @@ def main():
         parser.error("Run directory exists; choose a new path")
     try:
         config, recording = read_config(args.config) if args.config else (ProbeConfig(), RecordingConfig())
-        overrides = {name: getattr(args, name) for name in ("seed", "steps_per_stage", "width", "weight_decay", "environment")
+        overrides = {name: getattr(args, name) for name in ("seed", "steps_per_stage", "width", "weight_decay", "environment", "device")
                      if getattr(args, name) is not None}
         if args.train_reward_encoder is not None:
             overrides["train_reward_encoder_after_first"] = args.train_reward_encoder

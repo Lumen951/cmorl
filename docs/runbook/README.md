@@ -48,7 +48,7 @@ uv run --locked cmorl-core3-probe --method cbp --output runs/core3-tree-cbp.json
 
 默认每阶段 600 环境步，共 1800 步；CPU、小树、单 seed，只用于程序诊断。`--steps-per-stage` 必须为树深度的整数倍。ReDo 支持 `--redo-period`、`--redo-threshold`；CBP 支持 `--cbp-rate`、`--cbp-maturity`、`--cbp-decay`，均为待研究配置。奖励编码器首阶段后默认冻结，`--train-reward-encoder` 仅用于可训练消融。完整配置类型在 `core3_probe.py`，结果保存全部参数、日程、实际更新/替换数和实现限制；相同 seed 的数值记录可复现，墙钟时长不保证一致。
 
-当前神经元操作只支持显式 CPU Linear/ReLU 拓扑，不能直接套到 GRU、LayerNorm 或其他网络。Adam moments 按切片清零，但参数级 step 保留；target 修改切片同步，正常周期更新不变。详见 [SPEC-004](../specs/004-core3-neuron-recycling.md)。
+当前神经元操作支持显式 Linear/ReLU 拓扑，CPU/MPS 已实测，CUDA 路径待实机验证；不能直接套到 GRU、LayerNorm 或其他拓扑。Adam moments 按切片清零，但参数级 step 保留；target 修改切片同步，正常周期更新不变。详见 [SPEC-004](../specs/004-core3-neuron-recycling.md)。
 
 ## Avalanche 使用约定
 

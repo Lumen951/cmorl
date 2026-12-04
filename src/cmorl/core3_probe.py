@@ -13,6 +13,8 @@ import torch
 from torch.nn import functional as F
 
 from .envs import DEFAULT_SCHEDULE, MaskedTree, TreeDefinition
+from .devices import (DEVICE_CHOICES, accelerator_rng_state, device_metadata, isolated_rng,
+                      resolve_device, set_accelerator_rng_state, synchronize)
 from .evaluation import evaluate, preference_grid
 from .networks import FTNVectorQ, RewardModel, VectorQ, bellman_target, completed_reward
 from .reward_memory import TableRewardMemory
@@ -38,6 +40,7 @@ class ProbeConfig:
     next_state_coefficient: float = 1.0
     train_reward_encoder_after_first: bool = False
     environment: str = "diagnostic_tree"
+    device: str = "cpu"
     target_tau: float = 1.0
     evaluation_gamma: float = 1.0
     recycling: RecyclingConfig = field(default_factory=RecyclingConfig)
@@ -45,6 +48,8 @@ class ProbeConfig:
     def __post_init__(self):
         if type(self.seed) is not int or self.seed < 0:
             raise ValueError("Seed must be a nonnegative integer")
+        if self.device not in DEVICE_CHOICES:
+            raise ValueError(f"Device must be one of {DEVICE_CHOICES}")
         if self.environment not in ("diagnostic_tree", "ftn7"):
             raise ValueError("Environment must be diagnostic_tree or ftn7")
         if type(self.train_reward_encoder_after_first) is not bool:
@@ -82,8 +87,11 @@ class TreeAgent:
 
     def __init__(self, state_size, config):
         self.config, self.state_size = config, state_size
-        self.q = FTNVectorQ(config.width) if config.environment == "ftn7" else VectorQ(state_size, config.width)
-        self.reward = None if config.environment == "ftn7" else RewardModel(state_size, config.width)
+        self.device = resolve_device(config.device)
+        self.q = (FTNVectorQ(config.width) if config.environment == "ftn7"
+                  else VectorQ(state_size, config.width)).to(self.device)
+        self.reward = (None if config.environment == "ftn7"
+                       else RewardModel(state_size, config.width).to(self.device))
         self.reward_table = TableRewardMemory() if self.reward is None else None
         self.target = deepcopy(self.q).requires_grad_(False)
         self.q_optimizer = torch.optim.Adam(self.q.parameters(), lr=config.learning_rate,
@@ -116,11 +124,16 @@ class TreeAgent:
         self.target.load_state_dict(self.q.state_dict())
         self.target.requires_grad_(False)
 
+    def model_devices(self):
+        return {name: sorted({str(parameter.device) for parameter in model.parameters()})
+                for name, model in (("q", self.q), ("target", self.target), ("reward", self.reward))
+                if model is not None}
+
     def states(self, nodes):
         if self.config.environment == "ftn7":
             from .ftn import node_coordinate
-            return torch.tensor([node_coordinate(node) for node in nodes], dtype=torch.float32)
-        return F.one_hot(torch.tensor(nodes), self.state_size).float()
+            return torch.tensor([node_coordinate(node) for node in nodes], dtype=torch.float32, device=self.device)
+        return F.one_hot(torch.tensor(nodes, device=self.device), self.state_size).float()
 
     def observe(self, transition):
         self.replay.append(transition)
@@ -128,7 +141,7 @@ class TreeAgent:
             self.reward_table.observe(transition)
 
     def actions(self, actions):
-        return F.one_hot(torch.tensor(actions), 2).float()
+        return F.one_hot(torch.tensor(actions, device=self.device), 2).float()
 
     def action_values(self, network, states, preferences):
         batch = len(states)
@@ -142,7 +155,7 @@ class TreeAgent:
     def act(self, node, preference, explore=False):
         if explore and self.action_rng.random() < self.config.epsilon:
             return self.action_rng.randrange(2)
-        weights = torch.tensor([preference], dtype=torch.float32)
+        weights = torch.tensor([preference], dtype=torch.float32, device=self.device)
         values = self.action_values(self.q, self.states([node]), weights)
         return int((values * weights.unsqueeze(1)).sum(-1).argmax(-1).item())
 
@@ -154,9 +167,10 @@ class TreeAgent:
         actions = self.actions([item.action for item in transitions])
         next_states = self.states([item.next_state for item in transitions])
         values = torch.tensor([[value if value is not None else 0.0
-                                for value in item.reward.values[:dimension]] for item in transitions])
-        mask = torch.tensor([item.reward.observed_mask[:dimension] for item in transitions])
-        terminated = torch.tensor([item.terminated for item in transitions])
+                                for value in item.reward.values[:dimension]] for item in transitions],
+                              dtype=torch.float32, device=self.device)
+        mask = torch.tensor([item.reward.observed_mask[:dimension] for item in transitions], device=self.device)
+        terminated = torch.tensor([item.terminated for item in transitions], device=self.device)
         if self.reward is not None:
             self.reward_optimizer.zero_grad(set_to_none=True)
             prediction, next_prediction = self.reward(states, actions)
@@ -167,15 +181,15 @@ class TreeAgent:
             with torch.no_grad():
                 prediction, _ = self.reward(states, actions)
         else:
-            prediction = self.reward_table.predict(transitions, self.stage.known_ids)
+            prediction = self.reward_table.predict(transitions, self.stage.known_ids, device=self.device)
             reward_loss = F.mse_loss(prediction[mask], values[mask])
-            dynamics_loss = torch.tensor(0.0)
-        preferences = sample_preferences(config.batch_size, dimension, self.preference_rng)
+            dynamics_loss = torch.tensor(0.0, device=self.device)
+        preferences = sample_preferences(config.batch_size, dimension, self.preference_rng).to(self.device)
         with torch.no_grad():
             rewards = completed_reward(prediction, values, mask)
             candidates = self.action_values(self.target, next_states, preferences)
             best = (candidates * preferences.unsqueeze(1)).sum(-1).argmax(-1)
-            next_q = candidates[torch.arange(config.batch_size), best]
+            next_q = candidates[torch.arange(config.batch_size, device=self.device), best]
             targets = bellman_target(rewards, next_q, terminated, config.gamma)
         self.q_optimizer.zero_grad(set_to_none=True)
         q_loss = F.mse_loss(self.q(states, actions, preferences), targets)
@@ -209,15 +223,18 @@ class TreeAgent:
             "reward_table": self.reward_table.state_dict() if self.reward_table is not None else None,
             "recycler": self.recycler.state_dict(), "replay": self.replay.state_dict(),
             "update_count": self.update_count, "torch_rng": torch.random.get_rng_state(),
+            "compute_device": str(self.device), "accelerator_rng": accelerator_rng_state(self.device),
             "action_rng": self.action_rng.getstate(), "preference_rng": self.preference_rng.getstate(),
             "batch_rng": self.batch_rng.getstate(),
         }
 
 
-def restore_agent(state):
+def restore_agent(state, *, device=None):
     """Rebuild a trusted local state_dict checkpoint; no arbitrary module unpickling."""
     from .contracts import ObjectiveStage
     config = dict(state["config"])
+    if device is not None:
+        config["device"] = device
     config["recycling"] = RecyclingConfig(**config["recycling"])
     config = ProbeConfig(**config)
     agent = TreeAgent(state["state_size"], config)
@@ -244,7 +261,9 @@ def restore_agent(state):
     agent.action_rng.setstate(state["action_rng"])
     agent.preference_rng.setstate(state["preference_rng"])
     agent.batch_rng.setstate(state["batch_rng"])
-    torch.random.set_rng_state(state["torch_rng"])
+    torch.random.set_rng_state(state["torch_rng"].cpu())
+    if state.get("compute_device") == str(agent.device):
+        set_accelerator_rng_state(agent.device, state.get("accelerator_rng"))
     return agent
 
 
@@ -262,7 +281,8 @@ def evaluate_agent(agent, definition, encountered):
         # Batch policy evaluation; the agent still receives no privileged rewards.
         all_weights = sorted({weights for grid in grids.values() for weights in grid})
         nodes = [0] * len(all_weights)
-        weights_tensor = torch.tensor([weights[:known_count] for weights in all_weights], dtype=torch.float32)
+        weights_tensor = torch.tensor([weights[:known_count] for weights in all_weights],
+                                      dtype=torch.float32, device=agent.device)
         choices = {}
         with torch.no_grad():
             for _ in range(definition.depth):
@@ -305,7 +325,8 @@ def prepare_environment(config, ftn_data=None):
 
 
 def resolved_configuration(config, definition, schedule, source):
-    return {**asdict(config), "schedule": [asdict(stage) for stage in schedule],
+    return {**asdict(config), "compute": device_metadata(config.device),
+            "schedule": [asdict(stage) for stage in schedule],
             "asset": source, "evaluation": {"preference_resolution": 4,
                                               "gamma": config.evaluation_gamma,
                                               "privileged_rewards": True},
@@ -317,13 +338,15 @@ def run(config: ProbeConfig = None, *, ftn_data=None, tracker=None):
     definition, schedule, source = prepare_environment(config, ftn_data)
     if config.steps_per_stage % definition.depth:
         raise ValueError("Stage steps must be multiples of episode depth")
+    device = resolve_device(config.device)
+    synchronize(device)
     started = time.monotonic()
     previous_threads = torch.get_num_threads()
     torch.set_num_threads(1)
     try:
-        with torch.random.fork_rng(devices=[]):
-            torch.manual_seed(config.seed)
+        with isolated_rng(device, config.seed):
             result = _run(config, definition, schedule, source, tracker)
+            synchronize(device)
     finally:
         torch.set_num_threads(previous_threads)
     result["wall_seconds"] = time.monotonic() - started
@@ -341,6 +364,7 @@ def _run(config, definition, schedule, source, tracker):
         curve = [{"stage_step": 0, "environment_step": total_steps,
                   "evaluation": evaluate_agent(agent, definition, encountered)}]
         if tracker is not None:
+            tracker.manifest["model_parameter_devices"] = agent.model_devices()
             tracker.set_context(stage_index=stage_index, stage=stage.name, stage_step=0,
                                 environment_step=total_steps, update=agent.update_count)
             tracker.event({"type": "stage_start", "known_ids": stage.known_ids, "active_ids": stage.active_ids})
@@ -402,7 +426,8 @@ def _run(config, definition, schedule, source, tracker):
     return {
         "purpose": "ftn7_core3_port_pilot" if config.environment == "ftn7" else "diagnostic_tree_core3_style",
         "schema_version": 2,
-        "config": encoded_config, "config_sha256": digest, "device": "cpu",
+        "config": encoded_config, "config_sha256": digest, **device_metadata(config.device),
+        "model_parameter_devices": agent.model_devices(),
         "versions": {package: version(package) for package in ("torch", "numpy", "avalanche-lib")},
         "code_version": tracker.manifest["code"] if tracker is not None else "unsnapshotted_direct_api_run",
         "training_engine": "project_online_rl",

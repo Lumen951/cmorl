@@ -35,7 +35,9 @@ class VectorQ(nn.Module):
         if tuple(objective_ids[:len(self.objective_ids)]) != tuple(self.objective_ids):
             raise ValueError("Objective heads must expand in stable schema order")
         for objective in objective_ids[len(self.objective_ids):]:
-            head = nn.Linear(self.shared.layers[-1].out_features, 1)
+            # Initialize on CPU to retain the existing RNG stream, then match the trunk.
+            reference = self.shared.layers[-1].weight
+            head = nn.Linear(reference.shape[0], 1, device="cpu").to(reference)
             self.heads.append(head)
             self.objective_ids.append(objective)
             added.extend(head.parameters())
@@ -69,7 +71,9 @@ class FTNVectorQ(VectorQ):
             raise ValueError("Objective heads must expand in stable schema order")
         added = []
         for objective in objective_ids[len(self.objective_ids):]:
-            head = nn.Linear(self.shared.layers[-1].out_features, 2)
+            # Initialize on CPU to retain the existing RNG stream, then match the trunk.
+            reference = self.shared.layers[-1].weight
+            head = nn.Linear(reference.shape[0], 2, device="cpu").to(reference)
             self.heads.append(head)
             self.objective_ids.append(objective)
             added.extend(head.parameters())
@@ -78,11 +82,12 @@ class FTNVectorQ(VectorQ):
     def forward(self, state, action, preference):
         if preference.shape[-1] != len(self.heads) or not self.heads:
             raise ValueError("Preference dimension must match encountered Q heads")
-        ids = torch.arange(len(self.heads), dtype=preference.dtype).expand_as(preference)
+        ids = torch.arange(len(self.heads), device=preference.device,
+                           dtype=preference.dtype).expand_as(preference)
         _, embedding = self.preference_encoder(torch.stack((ids, preference), dim=-1))
         feature = self.shared(torch.cat((state, embedding[-1]), dim=-1))
         values = torch.stack([head(feature) for head in self.heads], dim=-1)
-        return values[torch.arange(len(state)), action.argmax(-1)]
+        return values[torch.arange(len(state), device=values.device), action.argmax(-1)]
 
 
 class RewardModel(nn.Module):
@@ -98,7 +103,9 @@ class RewardModel(nn.Module):
         if tuple(objective_ids[:len(self.objective_ids)]) != tuple(self.objective_ids):
             raise ValueError("Objective heads must expand in stable schema order")
         for objective in objective_ids[len(self.objective_ids):]:
-            head = nn.Linear(self.shared.layers[-1].out_features, 1)
+            # Initialize on CPU to retain the existing RNG stream, then match the trunk.
+            reference = self.shared.layers[-1].weight
+            head = nn.Linear(reference.shape[0], 1, device="cpu").to(reference)
             self.heads.append(head)
             self.objective_ids.append(objective)
             added.extend(head.parameters())

@@ -36,7 +36,7 @@ uv run --locked tensorboard --logdir runs --host 127.0.0.1 --port 6006
 
 默认自动创建 `runs/<run-id>/`，已有 run 目录拒绝使用。默认只保存解析参数、代码哈希、指标 CSV、事件 JSONL、TensorBoard 标量与简短摘要；`--save-checkpoints` 等开关显式开启额外数据保存，源码不复制到 run，旧 `--output` 仍可额外导出完整旧格式。浏览器访问 http://127.0.0.1:6006/ 查看训练轨迹。
 
-FTN-7 数据获取、[TOML 配置](configs/ftn7-pilot.toml)、`cmorl-plot` 的 CSV/PNG/SVG/PDF 导出与旧 JSON 兼容说明见 [实验记录指南](docs/runbook/experiment-tracking.md)。正式环境接入不等于完整论文训练复现；差异和验收见 [SPEC-004](docs/specs/004-core3-neuron-recycling.md) 与 [SPEC-006](docs/specs/006-experiment-tracking.md)。
+FTN-7 数据获取、[TOML 配置](configs/ftn7-pilot.toml)、`cmorl-plot` 的 CSV/PNG/SVG/PDF 导出与旧 JSON 兼容说明见 [实验记录指南](docs/runbook/experiment-tracking.md)。训练默认 CPU，Apple GPU 可显式使用 `--device mps`；CPU/MPS 已实测，CUDA 路径待实机验证，详见 [设备规格](docs/specs/007-device-execution.md)。小模型使用 GPU 不保证更快，真实耗时见 [设备记录](docs/changelog/2026-12-04-gpu-device.md)。正式环境接入不等于完整论文训练复现；差异和验收见 [SPEC-004](docs/specs/004-core3-neuron-recycling.md) 与 [SPEC-006](docs/specs/006-experiment-tracking.md)。
 
 ## Avalanche 与 MORL 的分工
 
