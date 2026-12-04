@@ -165,6 +165,11 @@ class TreeAgent:
         values = self.action_values(self.q, self.states([node]), weights)
         return int((values * weights.unsqueeze(1)).sum(-1).argmax(-1).item())
 
+    def update_preferences(self):
+        """Draw the default update weights; controlled probes may override this."""
+        return sample_preferences(self.config.batch_size, len(self.stage.known_ids),
+                                  self.preference_rng).to(self.device)
+
     def update(self):
         config = self.config
         transitions = self.replay.sample(config.batch_size, self.batch_rng)
@@ -190,7 +195,7 @@ class TreeAgent:
             prediction = self.reward_table.predict(transitions, self.stage.known_ids, device=self.device)
             reward_loss = F.mse_loss(prediction[mask], values[mask])
             dynamics_loss = torch.tensor(0.0, device=self.device)
-        preferences = sample_preferences(config.batch_size, dimension, self.preference_rng).to(self.device)
+        preferences = self.update_preferences()
         with torch.no_grad():
             rewards = completed_reward(prediction, values, mask)
             candidates = self.action_values(self.target, next_states, preferences)

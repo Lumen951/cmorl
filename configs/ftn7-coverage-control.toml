@@ -1,0 +1,12 @@
+# Bounded stage-5 mechanism experiment. This is not a new main algorithm.
+[experiment]
+base_config = "configs/ftn7-diagnostics.toml"
+reference_run = "runs/ftn7-diagnostics-20261204-none-s1-cpu"
+seed = 1
+stage_index = 4
+steps = 2100
+behavior_anchor_every = 2  # Every other episode uses the pure new objective.
+update_anchor_rows = 16   # Half of batch 32; remaining rows keep original draws.
+diagnostic_interval = 350
+observation_interval = 7
+privileged_learning = false
