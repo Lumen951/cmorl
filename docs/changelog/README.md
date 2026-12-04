@@ -2,6 +2,7 @@
 
 记录实际完成内容、验证与限制；研究假设不是实验结果。
 
+- [2026-12-04：基线行为与更新偏好的覆盖控制](2026-12-04-coverage-control.md)
 - [2026-12-04：基线新目标退化的逐更新检查](2026-12-04-baseline-regression.md)
 - [2026-12-04：新目标学习与旧目标诊断联合比较](2026-12-04-new-objective-learning.md)
 - [2026-12-04：分层诊断与真实 Avalanche 评价接入](2026-12-04-diagnostics-integration.md)

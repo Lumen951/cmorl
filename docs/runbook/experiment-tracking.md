@@ -31,6 +31,8 @@ CSV 使用长表：每行含 method、seed、stage、environment_step、update�
 
 训练 loss 的 CSV 保留每次更新；TensorBoard 默认每 10 次更新记录，FTN 配置为每 25 次。episode 可见奖励、评价和定期休眠率也会记录，权重直方图需要显式开启。休眠率的诊断阈值固定为 .025；这与某次 ReDo 使用的替换阈值是两个字段。没有默认保存所有中间张量或每一步环境录像。
 
+[SPEC-009 覆盖控制](../specs/009-ftn-coverage-control.md) 使用独立入口 `uv run --locked python -m cmorl.coverage_probe --config configs/ftn7-coverage-control.toml --run-dir runs/新目录`。它的目录保存两份带 mask 的轨迹、四组观测/训练 CSV、标签使用计数、实际 Avalanche 诊断、summary 与 manifest；不套用普通五阶段 run 的目录结构或混入 cmorl-plot 的主方法比较。TensorBoard 中的 baseline/update/behavior/both 标量横轴为该阶段展示的转移数，数据复用不计为新交互。运行前须提交干净版本，目录已存在则拒绝。
+
 ## 打开 TensorBoard
 
 ```sh
