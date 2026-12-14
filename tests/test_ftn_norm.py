@@ -62,6 +62,37 @@ class NormControls(DiagnosticAssertions):
         self.assertEqual(match.updates, 5)
         self.assertEqual({r['group'] for r in match.rows}, set(shared_groups(q)))
 
+    def test_shadow_moments_follow_candidate_gradients_after_divergence(self):
+        agent = standard_agent(3)
+        x, y, _ = _fitting_panel(41, 16, 2, torch.float32)
+        q, opt = intervention(agent, agent, 'shuffle_1')
+        native_q, native_opt = intervention(agent, agent, 'v_step')
+        shadow = dict(native_q.named_parameters())
+        match = MatchLayerNorm(q, opt, native_q, native_opt)
+        betas = {id(p): group['betas'] for group in native_opt.param_groups for p in group['params']}
+        diverged = False
+        for _ in range(6):
+            opt.zero_grad(set_to_none=True)
+            torch.nn.MSELoss()(_FittingQ(q)(x), y).backward()
+            expected = {}
+            for name, p in q.named_parameters():
+                state = native_opt.state.get(shadow[name], {})
+                beta1, beta2 = betas[id(shadow[name])]
+                m = state.get('exp_avg', torch.zeros_like(p))
+                v = state.get('exp_avg_sq', torch.zeros_like(p))
+                expected[name] = (beta1 * m + (1-beta1) * p.grad,
+                                  beta2 * v + (1-beta2) * p.grad.square(),
+                                  int(state.get('step', 0)) + 1)
+            opt.step()
+            for name, (m, v, step) in expected.items():
+                state = native_opt.state[shadow[name]]
+                torch.testing.assert_close(state['exp_avg'], m, rtol=1e-5, atol=1e-12)
+                torch.testing.assert_close(state['exp_avg_sq'], v, rtol=1e-5, atol=1e-12)
+                self.assertEqual(int(state['step']), step)
+            diverged |= _digest(q.state_dict()) != _digest(native_q.state_dict())
+        self.assertTrue(diverged)
+        self.assertEqual(match.updates, 6)
+
     def test_zero_target_restores_backbone_without_changing_head_step(self):
         agent = standard_agent(3)
         q, opt = intervention(agent, agent, 'shuffle_1')
