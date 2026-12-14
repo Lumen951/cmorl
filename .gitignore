@@ -14,3 +14,4 @@ runs/
 *.ckpt
 *.safetensors
 /docs/天猫技术大型 AI 项目的研发协同实践.md
+/docs/vendor/papers/

@@ -11,5 +11,8 @@
 | [SPEC-007：训练设备适配](007-device-execution.md) | CPU/MPS 已实测，CUDA 待实机验证 | 显式设备、动态头/回收切片、RNG/checkpoint、真实参数设备记录 |
 | [SPEC-008：FTN 分层诊断与 Avalanche 评价](008-ftn-diagnostics.md) | 已接入，测量结果见变更记录 | 密集固定偏好、Q/梯度/补全审计、真实 Avalanche 评价与隔离拟合分支 |
 | [SPEC-009：FTN 行为与更新偏好的覆盖控制](009-ftn-coverage-control.md) | 有界实验协议；运行结果见变更记录 | 同起点、两份轨迹、四组固定流，分别控制经验与更新偏好 |
+| [SPEC-010：固定结构目标切换年龄探针](010-fixed-structure-age-probe.md) | 已实现有界开发诊断；单种子结果不构成结论 | 同一新目标、固定数据与预算下比较训练年龄 |
+| [SPEC-011：FTN 阶段边界的可塑性测量](011-ftn-boundary-plasticity.md) | 开发诊断 | 固定偏好长度、零输出起点、长拟合、特征谱和复用 |
+| [SPEC-012：定位拟合退化并延长 FTN 训练](012-ftn-attribution.md) | 开发对照 | 分组重置 Adam、配对输出头、预测增量和三种续训日程 |
 
 研究构思在 [wiki](../wiki/README.md)，正式实现边界在本目录。后续 feature / patch / sunset 按 [研发约定](../runbook/README.md) 管理；不将未验证的研究方向标为已接受的算法结果。

@@ -109,6 +109,9 @@ class TreeAgent:
         self.action_rng = random.Random(config.seed + 2000)
         self.preference_rng = random.Random(config.seed + 3000)
         self.batch_rng = random.Random(config.seed + 4000)
+        # Controlled probes may restrict the vector-Q loss to already exposed
+        # objectives while keeping the full fixed-size network interface.
+        self.loss_objective_indices = None
         self.update_count = 0
         self.stage_count = 0
 
@@ -204,7 +207,12 @@ class TreeAgent:
             targets = bellman_target(rewards, next_q, terminated, config.gamma)
         self.q_optimizer.zero_grad(set_to_none=True)
         q_prediction = self.q(states, actions, preferences)
-        q_loss = F.mse_loss(q_prediction, targets)
+        if self.loss_objective_indices is None:
+            q_loss = F.mse_loss(q_prediction, targets)
+        else:
+            indices = torch.tensor(self.loss_objective_indices, device=self.device)
+            q_loss = F.mse_loss(q_prediction.index_select(-1, indices),
+                                targets.index_select(-1, indices))
         q_loss.backward()
         diagnostic_values = {}
         inspect_update = config.diagnostics.enabled and (self.update_count + 1) % config.diagnostics.gradient_interval == 0
@@ -398,13 +406,47 @@ def _run(config, definition, schedule, source, tracker):
     diagnostic_summary = {"enabled": True, "evaluation_engine": "avalanche" if config.diagnostics.avalanche else "project",
                           "fitting_results": []} if diagnostics is not None else None
 
+    fresh_cache = {}
+    if diagnostics is not None:
+        diagnostic_summary.update(fitting_seconds=0.0, evaluation_seconds=0.0, online_seconds=0.0,
+                                  fitting_updates_executed=0)
+
     def record_diagnostics(stage_index):
         if diagnostics is None:
             return
+        started = time.monotonic()
         record = diagnostics.evaluate(agent, stage_index)
+        diagnostic_summary["evaluation_seconds"] += time.monotonic() - started
         diagnostic_summary["last_scalars"] = record["scalars"]
         if tracker is not None:
             tracker.diagnostic(record)
+
+    def record_fitting(stage_name):
+        options = config.diagnostics
+        if diagnostics is None or not options.avalanche or not options.fitting_updates:
+            return
+        from .avalanche_diagnostics import run_fitting_probe
+        started = time.monotonic()
+        fitting = run_fitting_probe(agent, seed=options.seed, samples=options.fitting_samples,
+                                    updates=options.fitting_updates, boundary_plasticity=options.boundary_plasticity,
+                                    fresh_cache=fresh_cache)
+        elapsed = time.monotonic() - started
+        diagnostic_summary["fitting_seconds"] += elapsed
+        diagnostic_summary["fitting_updates_executed"] += fitting["total_updates"]
+        scalars = {f"representation/{key}": value for key, value in fitting.get("representation", {}).items()}
+        for name, branch in fitting["branches"].items():
+            for metric in ("initial_loss", "time_average_loss", "final_loss"):
+                scalars[f"fitting/{name}/{metric}"] = branch[metric]
+            curve = [branch["initial_loss"], *branch["per_update_loss"]]
+            tail = curve[options.fitting_updates // 2:]
+            scalars[f"fitting/{name}/second_half_loss"] = sum(
+                (a + b) / 2 for a, b in zip(tail, tail[1:])) / (len(tail) - 1)
+        diagnostic_summary["fitting_results"].append({"stage": stage_name, "environment_step": total_steps,
+                                                      "result": fitting, "scalars": scalars})
+        if tracker is not None:
+            tracker.diagnostic({"type": "avalanche_fitting", "boundary_name": stage_name,
+                                "result": fitting, "scalars": scalars, "seconds": elapsed})
+
     for stage_index, stage in enumerate(schedule):
         agent.start_stage(stage)
         env = MaskedTree(definition, stage)
@@ -417,10 +459,13 @@ def _run(config, definition, schedule, source, tracker):
                                 environment_step=total_steps, update=agent.update_count)
             tracker.event({"type": "stage_start", "known_ids": stage.known_ids, "active_ids": stage.active_ids})
             tracker.evaluation(curve[-1])
+        if stage_index == 0 and config.diagnostics.boundary_plasticity:
+            record_fitting("initial")
         record_diagnostics(stage_index)
         next_evaluation = config.eval_interval
         losses = None
         updates_before = agent.update_count
+        online_started = time.monotonic()
         for episode_start in range(0, config.steps_per_stage, definition.depth):
             state = env.reset()
             preference = sample_preferences(1, len(stage.known_ids), agent.preference_rng)[0].tolist()
@@ -454,22 +499,18 @@ def _run(config, definition, schedule, source, tracker):
                                           for name, value in episode_rewards.items()}, force_tensorboard=True)
             stage_step = episode_start + offset + 1
             if stage_step >= next_evaluation or stage_step == config.steps_per_stage:
+                if diagnostics is not None:
+                    diagnostic_summary["online_seconds"] += time.monotonic() - online_started
                 curve.append({"stage_step": stage_step, "environment_step": total_steps,
                               "evaluation": evaluate_agent(agent, definition, encountered)})
                 next_evaluation += config.eval_interval
                 if tracker is not None:
                     tracker.evaluation(curve[-1])
                 record_diagnostics(stage_index)
-        if diagnostics is not None and config.diagnostics.avalanche and config.diagnostics.fitting_updates:
-            from .avalanche_diagnostics import run_fitting_probe
-            fitting = run_fitting_probe(agent, seed=config.diagnostics.seed,
-                                        samples=config.diagnostics.fitting_samples,
-                                        updates=config.diagnostics.fitting_updates)
-            diagnostic_summary["fitting_results"].append({"stage": stage.name, "result": fitting})
-            if tracker is not None:
-                tracker.diagnostic({"type": "avalanche_fitting", "result": fitting})
+                online_started = time.monotonic()
         if tracker is not None and tracker.config["recording"]["checkpoints"]:
             tracker.checkpoint(agent.training_state(), stage_index)
+        record_fitting(stage.name)
         records.append({
             "stage": stage.name, "known_ids": list(stage.known_ids), "active_ids": list(stage.active_ids),
             "replay_size": len(agent.replay), "updates": agent.update_count - updates_before,

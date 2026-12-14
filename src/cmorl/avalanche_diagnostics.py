@@ -20,12 +20,13 @@ from torch.nn import functional as F
 from torch.utils.data import TensorDataset
 
 from .devices import isolated_rng
+from .diagnostics import MAX_FITTING_UPDATES, representation_metrics
 from .ftn import node_coordinate
 from .networks import FTNVectorQ
 
 
 MAX_SAMPLES = 127 * 2 * 5
-MAX_UPDATES = 200
+MAX_UPDATES = MAX_FITTING_UPDATES
 POLICY_BATCH_SIZE = 32
 
 
@@ -126,12 +127,25 @@ def _fitting_panel(seed, samples, known_count, dtype):
 
 
 class _FittingQ(nn.Module):
-    def __init__(self, q):
+    def __init__(self, q, reference_inputs=None):
         super().__init__()
         self.q = q
+        self.reference_inputs = reference_inputs
+        if reference_inputs is not None:
+            with torch.no_grad():
+                self.offset = self._predict(reference_inputs).clone()
+
+    def _predict(self, inputs):
+        return self.q(inputs[:, :2], inputs[:, 2:4], inputs[:, 4:])[:, :2]
 
     def forward(self, inputs):
-        return self.q(inputs[:, :2], inputs[:, 2:4], inputs[:, 4:])[:, :2]
+        prediction = self._predict(inputs)
+        if self.reference_inputs is None:
+            return prediction
+        # Only valid for the fixed, unshuffled, full-batch diagnostic.
+        if not torch.equal(inputs, self.reference_inputs):
+            raise ValueError('Prediction offsets require the original ordered panel')
+        return prediction - self.offset
 
 
 def _cpu_pair(q, optimizer):
@@ -188,12 +202,12 @@ def _metric(metrics, prefix, experience):
     return _finite(found[0])
 
 
-def _fit_branch(q, optimizer, benchmark, inputs, targets, updates):
+def _fit_branch(q, optimizer, benchmark, inputs, targets, updates, *, residual=False):
     from avalanche.evaluation.metrics import loss_metrics
     from avalanche.training.plugins import EvaluationPlugin, SupervisedPlugin
     from avalanche.training.supervised import Naive
 
-    model = _FittingQ(q)
+    model = _FittingQ(q, inputs if residual else None)
     optimizer_digest = _digest(optimizer.state_dict())
     initial_steps = _steps(q, optimizer)
     initial_weights = _digest(q.state_dict())
@@ -202,7 +216,7 @@ def _fit_branch(q, optimizer, benchmark, inputs, targets, updates):
     class Trace(SupervisedPlugin):
         def __init__(self):
             super().__init__()
-            self.pre_losses, self.post_losses = [], []
+            self.pre_losses = []
             self.adapted_steps = None
 
         def before_training_exp(self, strategy, **kwargs):
@@ -214,7 +228,6 @@ def _fit_branch(q, optimizer, benchmark, inputs, targets, updates):
             if len(strategy.mb_y) != len(targets) or torch.count_nonzero(strategy.mb_task_id):
                 raise RuntimeError("Fitting requires one complete batch with task label zero")
             self.pre_losses.append(_finite(strategy.loss.item()))
-            self.post_losses.append(_mse(model, inputs, targets))
 
     trace = Trace()
     strategy = Naive(
@@ -229,16 +242,19 @@ def _fit_branch(q, optimizer, benchmark, inputs, targets, updates):
     strategy.optimized_param_id = dict(model.named_parameters())
     strategy.train(benchmark.train_stream[0], eval_streams=[], num_workers=0,
                    shuffle=False, drop_last=False, pin_memory=False)
-    if len(trace.post_losses) != updates or strategy.clock.train_iterations != updates:
+    if len(trace.pre_losses) != updates or strategy.clock.train_iterations != updates:
         raise RuntimeError("Avalanche did not execute the exact requested update budget")
     final_loss = _mse(model, inputs, targets)
+    # Deterministic FTNVectorQ, identical full batch each iteration. The next
+    # pre-update loss is the preceding post-update loss, saving one forward.
+    post_losses = trace.pre_losses[1:] + [final_loss]
     metrics = {name: _finite(value) for name, value in strategy.eval(
         benchmark.test_stream, num_workers=0, shuffle=False, pin_memory=False).items()}
     evaluation_loss = _metric(metrics, "Loss_Exp", 0)
     agreement = abs(evaluation_loss - final_loss)
     if agreement > 1e-7 + 1e-6 * abs(final_loss):
         raise RuntimeError("Avalanche evaluation loss disagrees with direct mean squared error")
-    curve = [initial_loss] + trace.post_losses
+    curve = [initial_loss] + post_losses
     auc = sum((left + right) / 2 for left, right in zip(curve, curve[1:]))
     return {
         "initial_weights_sha256": initial_weights,
@@ -247,19 +263,33 @@ def _fit_branch(q, optimizer, benchmark, inputs, targets, updates):
         "optimizer_steps": {"initial": initial_steps, "after_adaptation": trace.adapted_steps,
                             "final": _steps(q, optimizer)},
         "initial_loss": initial_loss, "pre_update_losses": trace.pre_losses,
-        "per_update_loss": trace.post_losses, "final_loss": final_loss,
+        "per_update_loss": post_losses, "final_loss": final_loss,
         "loss_auc": auc, "time_average_loss": auc / updates,
-        "updates": len(trace.post_losses), "samples_processed": len(inputs) * updates,
+        "updates": len(post_losses), "samples_processed": len(inputs) * updates,
         "avalanche_metrics": metrics, "avalanche_evaluation_loss": evaluation_loss,
         "direct_mse": final_loss, "evaluation_absolute_difference": agreement,
         "evaluation_agrees": True,
     }
 
 
-def run_fitting_probe(agent, *, seed=0, samples=64, updates=20) -> dict:
-    """Fit three isolated CPU branches to N fixed synthetic two-output targets.
+def _keep_first_pair(q, optimizer):
+    """Trim only the diagnostic copy, including Adam state for discarded heads."""
+    q.heads = q.heads[:2]
+    q.objective_ids = q.objective_ids[:2]
+    kept = set(q.parameters())
+    for group in optimizer.param_groups:
+        group["params"] = [p for p in group["params"] if p in kept]
+    optimizer.param_groups[:] = [g for g in optimizer.param_groups if g["params"]]
+    for parameter in list(optimizer.state):
+        if parameter not in kept:
+            del optimizer.state[parameter]
 
-    Bounds: 1 <= samples <= 1270; 1 <= updates <= 200 per branch. Every
+
+def run_fitting_probe(agent, *, seed=0, samples=64, updates=20,
+                      boundary_plasticity=False, fresh_cache=None) -> dict:
+    """Fit isolated CPU branches to N fixed synthetic two-output targets.
+
+    Bounds: 1 <= samples <= 1270; 1 <= updates <= 2000 per branch. Every
     full-batch epoch is exactly one Adam update. Loss curves include post-update
     MSE; AUC uses trapezoids at update indices 0..updates, not wall-clock time.
     Evaluation reuses the fitting panel and makes no generalization claim.
@@ -278,6 +308,8 @@ def run_fitting_probe(agent, *, seed=0, samples=64, updates=20) -> dict:
         q, original_optimizer = _cpu_pair(agent.q, agent.q_optimizer)
         if _digest(original_optimizer.state_dict()["state"]) != _digest(agent.q_optimizer.state_dict()["state"]):
             raise RuntimeError("CPU copy changed original Adam moments or step counters")
+        if boundary_plasticity:
+            _keep_first_pair(q, original_optimizer)
         dtype = next(q.parameters()).dtype
         inputs, targets, panel = _fitting_panel(seed, samples, len(q.heads), dtype)
         dataset = _dataset(inputs, targets)
@@ -295,17 +327,39 @@ def run_fitting_probe(agent, *, seed=0, samples=64, updates=20) -> dict:
                 name: tuple(value.shape) for name, value in q.state_dict().items()}:
             raise ValueError("Fresh branch must have the same FTNVectorQ architecture")
         fresh_optimizer = _new_adam(fresh_q, q, original_optimizer)
-        branches = {}
-        for name, branch_q, optimizer in (
+        jobs = [
             ("old_weights_original_adam", q, original_optimizer),
             ("old_weights_new_adam", old_q, new_optimizer),
             ("fresh_weights_new_adam", fresh_q, fresh_optimizer),
-        ):
+        ]
+        extra = {}
+        if boundary_plasticity:
+            zero_q = deepcopy(q)
+            with torch.no_grad():
+                for parameter in zero_q.heads.parameters():
+                    parameter.zero_()
+                _FittingQ(q)(inputs)
+            extra = {"online_objective_ids": list(agent.q.objective_ids),
+                     "representation": representation_metrics(q.shared)}
+            jobs.append(("zero_heads_new_adam", zero_q, _new_adam(zero_q, q, original_optimizer)))
+        branches, reused = {}, []
+        for name, branch_q, optimizer in jobs:
+            cacheable = boundary_plasticity and fresh_cache is not None and name == "fresh_weights_new_adam"
+            if cacheable:
+                key = _digest((inputs, targets, updates, branch_q.state_dict(), optimizer.state_dict()))
+                if key in fresh_cache:
+                    branches[name] = deepcopy(fresh_cache[key])
+                    reused.append(name)
+                    continue
             branches[name] = _fit_branch(branch_q, optimizer, benchmark, inputs, targets, updates)
+            if cacheable:
+                fresh_cache[key] = deepcopy(branches[name])
         return {
-            "schema_version": 1, "purpose": "avalanche_fixed_synthetic_ftn_fitting_no_rl",
+            "schema_version": 2 if boundary_plasticity else 1, **extra,
+            "purpose": "avalanche_fixed_synthetic_ftn_fitting_no_rl",
             "training_engine": "avalanche.Naive", "device": "cpu", "seed": seed,
-            "samples": samples, "updates_per_branch": updates, "total_updates": 3 * updates,
+            "samples": samples, "updates_per_branch": updates, "reused_branches": reused,
+            "total_updates": (len(jobs) - len(reused)) * updates,
             "task_label": 0, "target_objective_ids": list(q.objective_ids[:2]),
             "target_dimension": 2, "known_objective_ids": list(q.objective_ids),
             "input_length": inputs.shape[1], "preference_sequence_length": len(q.heads),
@@ -319,8 +373,11 @@ def run_fitting_probe(agent, *, seed=0, samples=64, updates=20) -> dict:
             "limitations": [
                 "same_finite_panel_for_fitting_and_evaluation_no_held_out_generalization",
                 "synthetic_teacher_not_FTN_rewards_or_Bellman_targets",
-                "only_first_two_known_outputs_are_supervised_other_preferences_zero_padded",
-                "architecture_and_GRU_input_length_changes_confound_cross_phase_age_inference",
+                *(["probe_uses_first_pair_only_online_task_sequence_changes_with_age",
+                   "zero_heads_control_also_resets_adam_and_blocks_first_trunk_gradient"]
+                  if boundary_plasticity else [
+                      "only_first_two_known_outputs_are_supervised_other_preferences_zero_padded",
+                      "architecture_and_GRU_input_length_changes_confound_cross_phase_age_inference"]),
                 "bounded_single_seed_diagnostic_does_not_establish_plasticity_loss",
             ],
         }

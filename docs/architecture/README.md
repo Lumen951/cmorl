@@ -28,13 +28,18 @@
 | `ftn.py`、`reward_memory.py` | 固定官方 FTN 数据的校验/解析、阶段日程和持久奖励表 | 数据不随源码分发，表即时更新时序与原版不同 |
 | `plasticity.py` | Q MLP 的 ReDo/CBP，全部消费者、Adam 切片与 target 切片 | CPU/MPS Linear/ReLU 已实测，CUDA 待验；控制统计在 CPU，无净增宽 |
 | `devices.py` | 显式设备选择、同步计时与加速器 RNG 隔离 | 不更改训练算法；GPU 不保证比 CPU 快 |
-| `core3_probe.py` | 在线交互、奖励补全、向量 Bellman、固定偏好与训练状态重建 | 小树/FTN；无 HV/SP、拟合分叉或自动 resume CLI |
+| `core3_probe.py` | 在线交互、奖励补全、向量 Bellman、固定偏好与训练状态重建 | 小树与 FTN 共用在线训练，FTN 可调用隔离拟合。尚无 HV/SP 和自动续训入口 |
 | `experiment_config.py`、`experiment_cli.py` | 严格 TOML、显式 CLI 覆盖与新 run 目录 | 禁止未知字段和覆盖旧记录 |
 | `tracking.py` | Git 版本/代码哈希、CSV/事件/标量/摘要；可选 checkpoint | 不复制源码，不负责算法或对外上传 |
 | `analysis.py` | 新 run/旧 JSON 导出、按 seed 统计、PNG/SVG/PDF | 旧 JSON 只提供已有评价；不补造训练日志 |
 | `diagnostics.py` | 固定偏好/路径、梯形积分、soft 策略期望、固定 Q 与补全审计 | 默认关闭，完整奖励只用于评价；不改训练更新 |
-| `avalanche_diagnostics.py` | 实际 Avalanche 偏好任务流评价、独立教师三分支拟合 | CPU 副本、RNG/Adam 隔离、固定两维教师；跨阶段结构变化仍是混杂 |
+| `avalanche_diagnostics.py` | Avalanche 偏好评价和独立教师拟合。按 [SPEC-011](../specs/011-ftn-boundary-plasticity.md) 可在副本上固定两个头、增加零输出对照 | 运行内按数据、权重、优化器和预算复用随机分支。在线任务和训练年龄仍同时变化 |
+| `boundary_checkpoint.py` | 核对来源和文件哈希并重建可信阶段模型 | 仅用于本地 FTN 诊断 |
+| `ftn_attribution.py` | 复制原模型，独立修改 Adam 和输出头，调用 Avalanche 拟合 | 预测增量仅适用于固定顺序的全批样本 |
+| `ftn_extension.py` | 从阶段 5 追加交互，复用在线代理和带掩码的环境 | 新增目标由固定排列生成，详见 [SPEC-012](../specs/012-ftn-attribution.md) |
+| `scripts/refit_boundaries.py` | 校验并重建阶段模型，用另一组样本与教师复测 | 只接受本机可信的阶段文件。复测记录的步数指向原训练 |
 | `coverage_probe.py` | 同起点的行为/更新偏好四组控制、掩码转移复用和标签使用计数 | SPEC-009 的有界阶段 5 off-policy 诊断；不改变默认采样，不提供年龄因果结论 |
+| `age_probe.py` | 固定结构目标切换、训练年龄分支、目标分量损失选择与精确 Q 评价 | SPEC-010 的单 seed FTN 开发探针；固定头数不等于 CORE3 动态扩头复现 |
 
 训练器只接收状态维度、阶段身份和带 mask 的转移。完整叶奖励只由环境和评价器使用，预测奖励不写回 replay。每阶段新头加入优化器，target 对齐在线网络；旧奖励头冻结，奖励编码器与状态头在首阶段后默认冻结。显式配置可继续训练奖励编码器，作为消融；FTN 则用跨阶段保留的表格模型，只写入观察过的奖励。
 

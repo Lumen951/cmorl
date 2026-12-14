@@ -1,0 +1,38 @@
+# Paired development baseline, matching the online 70k calibration.
+[training]
+environment = "ftn7"
+device = "cpu"
+seed = 1
+steps_per_stage = 14000
+width = 64
+batch_size = 32
+replay_capacity = 10000
+warmup = 64
+learning_rate = 0.0003
+gamma = 0.99
+evaluation_gamma = 1.0
+epsilon = 0.2
+target_interval = 1
+target_tau = 0.005
+eval_interval = 700
+updates_per_step = 1
+weight_decay = 0.0
+
+[recycling]
+method = "none"
+
+[diagnostics]
+enabled = true
+boundary_plasticity = true
+avalanche = true
+fitting_samples = 256
+fitting_updates = 1000
+gradient_interval = 250
+pair_resolution = 4
+simplex_samples = 16
+seed = 271828
+
+[recording]
+tensorboard = false
+log_interval = 100
+checkpoints = true

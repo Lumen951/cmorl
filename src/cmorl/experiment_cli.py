@@ -16,7 +16,7 @@ def main():
     parser.add_argument("--run-dir", type=Path)
     parser.add_argument("--ftn-data", type=Path)
     parser.add_argument("--output", type=Path, help="Optional legacy summary copy; full logs still use a run directory")
-    for flag in ("seed", "steps-per-stage", "width", "redo-period", "cbp-maturity", "log-interval"):
+    for flag in ("seed", "steps-per-stage", "width", "redo-period", "cbp-maturity", "log-interval", "eval-interval"):
         parser.add_argument(f"--{flag}", type=int)
     for flag in ("redo-threshold", "cbp-rate", "cbp-decay", "weight-decay"):
         parser.add_argument(f"--{flag}", type=float)
@@ -37,7 +37,7 @@ def main():
         parser.error("Run directory exists; choose a new path")
     try:
         config, recording = read_config(args.config) if args.config else (ProbeConfig(), RecordingConfig())
-        overrides = {name: getattr(args, name) for name in ("seed", "steps_per_stage", "width", "weight_decay", "environment", "device")
+        overrides = {name: getattr(args, name) for name in ("seed", "steps_per_stage", "eval_interval", "width", "weight_decay", "environment", "device")
                      if getattr(args, name) is not None}
         if args.train_reward_encoder is not None:
             overrides["train_reward_encoder_after_first"] = args.train_reward_encoder

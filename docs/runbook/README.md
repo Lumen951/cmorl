@@ -34,9 +34,45 @@ uv run --locked python scripts/check_docs.py
 
 ## 配置、训练轨迹与图表
 
-在线入口默认创建新 run 目录，支持 `--config configs/diagnostic.toml` 和 `--run-dir`；默认保存解析配置、代码哈希、逐更新 CSV、训练事件、TensorBoard 标量与简短摘要。源码由 Git 记录，不向实验目录复制；checkpoint、权重直方图与逐偏好详情默认关闭，按需显式开启。查看命令：`uv run --locked tensorboard --logdir runs --host 127.0.0.1 --port 6006`。完整目录、FTN 数据接入和绘图命令见 [实验记录指南](experiment-tracking.md)。
+在线入口默认创建新 run 目录，支持 `--config configs/diagnostic.toml` 和 `--run-dir`；默认保存解析配置、代码哈希、逐更新 CSV、训练事件、TensorBoard 标量与简短摘要。源码由 Git 记录，不向实验目录复制；checkpoint、权重直方图与逐偏好详情默认关闭，按需显式开启。查看命令：`uv run --locked tensorboard --logdir runs --host 127.0.0.1 --port 6006`。完整目录、FTN 数据接入和绘图命令见 [实验记录指南](experiment-tracking.md)。固定结构的目标切换年龄诊断见 [SPEC-010](../specs/010-fixed-structure-age-probe.md)；运行后需报告单种子与固定结构限制。
 
 旧 `--output` 仍额外写 JSON，但完整轨迹也会进入新 run 目录；不指定输出路径也会记录。直接 Python 调用 `run(config)` 保持内存返回，调用方需显式传记录器才落盘。checkpoint 可重建后续更新，当前无自动恢复 CLI。
+
+## FTN 训练前后的可塑性
+
+[阶段测量协议](../specs/011-ftn-boundary-plasticity.md) 在训练前和各阶段末各测一次。开发配置使用 4 层、每层 64 个单元。每个进程用一个 Torch 线程，因此可按实测吞吐量并行分配不同 seed。下列命令在项目根目录运行，示例输出目录必须尚未存在。
+
+```sh
+uv run --locked cmorl-core3-probe --config configs/ftn7-boundary-plasticity.toml \
+  --ftn-data runs/assets/core3-ftn-17473bc2-20261203/fruit_data.py \
+  --seed 1 --run-dir runs/boundary-example-s1
+uv run --locked python -I scripts/refit_boundaries.py --run runs/boundary-example-s1 \
+  --teacher-seed 271829 --stages 1 5 --output runs/refit-example-s1
+```
+
+使用已安装的 `cmorl-core3-probe` 或 `python -m cmorl.core3_probe`。`experiment_cli` 只定义函数，直接用 `-m` 加载它不会训练。完成后核对 manifest、训练步数与六条 `avalanche_fitting` 记录。复测仅加载可信的本地 checkpoint，结果见新目录的 `evaluation/refit.csv`。更改 `--updates` 可测试另一预算，最多 2,000 次。复测默认只选阶段 1 和 5，无需再交互。
+
+训练完成后可用 `uv run --locked python -I scripts/summarize_boundaries.py runs/boundary-example-s1 runs/refit-example-s1 --output runs/boundary-tables-example` 核验哈希和曲线，生成各时点的表格与阶段 5 减阶段 1 的配对差值。汇总时只使用相同预算和训练设置，每个训练种子与教师组合只算一次。
+
+方案 2 可在上述训练命令加 `--width 512 --steps-per-stage 100002 --eval-interval 10010`，并更换输出目录。10,010 是 7 的倍数，阶段内评价在整局结束后执行，每阶段共 11 次（含起点和终点）。相比照搬 700 步间隔，此设置减少了大网络的策略评价次数，六次拟合预算不变。前期适应如需密集采样，应缩短评价间隔。这个配置只对齐规模，协议差异仍见 [CORE3 来源记录](../vendor/core3.md)。
+
+## 复用现有模型定位退化
+
+[对照协议](../specs/012-ftn-attribution.md) 从可信的本地阶段模型出发。以下示例只运行一个种子和一种续训条件，用新的目录分别记录。
+
+```sh
+base=runs/ftn7-boundary-20261213-none-s1
+uv run --locked python -I -m cmorl.ftn_attribution --run "$base" --output runs/example-attribution-s1
+uv run --locked python -I -m cmorl.ftn_attribution --run "$base" --residual --output runs/example-residual-s1
+uv run --locked python -I -m cmorl.ftn_extension --run "$base" --arm expand \
+  --ftn-data runs/assets/core3-ftn-17473bc2-20261203/fruit_data.py --output runs/example-extension-s1
+```
+
+续训选项 `fixed`、`cycle`、`expand` 分别固定最后一对、轮换旧目标和增加目标。阶段编号接续原训练，新增预算见 manifest。`--residual` 固定样本顺序，训练相对于原预测的增量。两种拟合口径分开分析。
+
+[本批汇总脚本](../../scripts/compare_ftn_interventions.py) 以 20261213 三种子基线和已保存的复测为参照。使用 `uv run --locked python -I scripts/compare_ftn_interventions.py --mode attribution --output runs/example-compare`。另外两种模式为 `residual` 和 `extension`，每次更换输出路径。脚本按本批目录命名和默认预算核验，不能混合其他预算。续训的阶段 11 对应 `stage-10.pt`。用复测入口指定 `--stages 11` 及新的教师种子，结果目录按 `ftn7-extension-refit-20261213-{arm}-s{seed}-t{teacher}` 命名。完成 271829 和 271830 两组复测后，用 `--mode extension --repeats` 汇总。`vs-fixed.csv` 表示各条件减去同种子、同教师的固定组。旧策略的 regret 与教师无关，每个种子只算一次。
+
+可用 `uv run --locked python -I scripts/probe_ftn_head_scale.py --run "$base" --output runs/example-head-scale-s1` 复测 0、0.1、0.3、1 倍随机头。正尺度各跑直接拟合和增量拟合，零头只拟合一次。结果见 `evaluation/head_scale.csv`；用相同种子和尺度对齐阶段 1 与阶段 5。先看配对差值，再跨种子平均。详细判据见 [预测增量拟合](../wiki/blue-print/ftn-residual-fitting.md)。
 
 ## 在线 CORE3 风格诊断
 

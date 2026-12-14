@@ -50,16 +50,19 @@ Avalanche 提供 experience stream、适用的持续学习策略/插件和评价
 | M0.5，已接入 | uv 锁定环境、Avalanche 固定数据回归 | 流/策略实际运行；缺失标签不参与梯度；仅评价已遇阶段 |
 | M1，已完成诊断版 | 在线 replay、GRU 向量 Q、动态头、target、奖励补全、ReDo/CBP | 小树三方法实际运行；数据边界与神经元状态操作测试通过 |
 | M2，FTN 已完成三方法校准及分层诊断 | 正式 FTN-7、表格奖励模型、TOML/轨迹/checkpoint/绘图 | 三方法各完成 seed 1、70k 校准及独立 10.5k 诊断；先做数据/优化控制，再补种子与完整协议、接 Grid |
-| M3，拟合分叉已接入 | Avalanche 固定教师分支、旧偏好矩阵、奖励误差，后续补随机替换及 LN/L2、参数研究 | 完善年龄与结构控制，区分配置、奖励模型、探索和共享表示的影响 |
+| M3，拟合分叉已接入 | 目标切换时的可塑性测试；固定结构、任务与数据的年龄控制，随后检验 CBP/ReDo 及 LN/L2 | 先可重复地确认新目标学习能力下降，再比较替换的预防与恢复；探针结果与闭环表现分别报告 |
 | M4 | Hopper，随后 Ant | 接入偏好条件 actor/critic；四环境分别验收 |
-| M5 | 按结果设计新方法，必要时加入实际增宽 | 不预设 CBP 有保持保证；检验新增设计的独立作用 |
+| M5 | 确认问题后研究兼顾历史偏好的替换规则，必要时再考虑实际增宽 | 固定替换数量与历史信息预算，检验新目标速度、旧目标保持和折中能力；不预设 CBP 有保持保证 |
 
 正式推进以 [SPEC-004](docs/specs/004-core3-neuron-recycling.md) 为准；它调整早先的开发顺序。[FTN 数据盘点与实验安排](docs/runbook/ftn-experiment-plan.md) 给出已有数据、开发校准配置及正式实验前的缺口。已完成三方法各 70k 步的 FTN 单种子比较，最终全集 regret 出现改善，但当前目标学习与旧目标保持的结果因条件而异，见 [三方法结果](docs/changelog/2026-12-04-ftn-three-methods.md)；首次基线另见 [校准记录](docs/changelog/2026-12-04-ftn-calibration.md)，正式多种子实验尚未启动。任务与测量区别见 [FTN 说明](docs/wiki/ftn-task-and-measurement.md)。此外，独立短诊断已补齐动作路径、固定偏好积分、Q 误差和奖励覆盖，并实际调用 Avalanche 评价及拟合；原 70k 的补全缺口也已离线重建，见 [分层诊断结果](docs/changelog/2026-12-04-diagnostics-integration.md)。
+
+近期研究顺序进一步明确为：先确认目标切换时是否出现可塑性丧失，再验证 CBP/ReDo 能否维持或恢复学习能力，最后研究历史偏好保护，详见 [下一阶段研究计划](docs/wiki/blue-print/目标切换与可塑性研究计划.md)。固定结构年龄探针已完成单种子开发运行；regret 曲线不稳定，而 Q 误差下降，因此尚不足以确认训练年龄效应。协议和限制见 [SPEC-010](docs/specs/010-fixed-structure-age-probe.md) 与 [结果记录](docs/changelog/2026-12-05-age-probe.md)。
 
 ## 阅读入口
 
 [AGENTS](AGENTS.md) 与 [CLAUDE](CLAUDE.md) 内容完全一致，采用天猫文章要求的仓库地图、快速命令、关键约定速查表和当前状态表；检查脚本验证一致性与 ≤120 行。
 
+- [相关论文与中文阅读卡](docs/wiki/papers/README.md)（含 8 篇原文的离线路径与来源）
 - [研究路线与文献边界](docs/wiki/blue-print/CMORL研究路线.md)
 - [SPEC-001：诊断基础](docs/specs/001-diagnostic-foundation.md)
 - [SPEC-002：实验协议](docs/specs/002-experiment-protocol.md)

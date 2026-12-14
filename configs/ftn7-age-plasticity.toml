@@ -1,0 +1,23 @@
+# Bounded fixed-structure target-switch age probe.
+# The probe keeps protein/water heads and GRU input size fixed from initialization.
+[experiment]
+asset = "runs/assets/core3-ftn-17473bc2-20261203/fruit_data.py"
+output = "runs/ftn7-age-plasticity-20261205-s1"
+seed = 1
+old_objective = "protein"
+new_objective = "water"
+old_updates = [0, 500, 2000, 8000]
+history_episodes = 1200
+switch_episodes = 300
+new_updates = 1600
+record_interval = 20
+width = 64
+batch_size = 32
+replay_capacity = 10000
+warmup = 64
+learning_rate = 0.0003
+gamma = 0.99
+evaluation_gamma = 1.0
+epsilon = 0.2
+target_tau = 0.005
+weight_decay = 0.0

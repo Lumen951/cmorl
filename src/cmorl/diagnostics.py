@@ -7,6 +7,36 @@ import random
 import torch
 
 
+MAX_FITTING_UPDATES = 2000
+
+
+@torch.no_grad()
+def effective_rank(features):
+    """Entropy rank of column-centered features, using singular values, not energy."""
+    x = features.detach().to(device="cpu", dtype=torch.float64)
+    spectrum = torch.linalg.svdvals(x - x.mean(0))
+    nonzero = spectrum[spectrum > 0]
+    if not len(nonzero):
+        return 0.0
+    p = nonzero / nonzero.sum()
+    return float((-(p * p.log()).sum()).exp())
+
+
+@torch.no_grad()
+def representation_metrics(shared):
+    """Read the copied network's fixed-panel activations before fitting."""
+    metrics = {}
+    for i, (layer, features) in enumerate(zip(shared.layers, shared.activations, strict=True)):
+        prefix = f"layer_{i}/"
+        activity = features.abs().mean(0)
+        score = activity / activity.mean().clamp_min(1e-12)
+        for threshold in (0, 0.025, 0.1):
+            metrics[prefix + f"dormant_le_{threshold}"] = float((score <= threshold).float().mean())
+        metrics[prefix + "effective_rank"] = effective_rank(features)
+        metrics[prefix + "weight_l2"] = sqrt(float(layer.weight.square().sum()))
+    return metrics
+
+
 @dataclass(frozen=True)
 class DiagnosticsConfig:
     enabled: bool = False
@@ -20,9 +50,10 @@ class DiagnosticsConfig:
     fitting_updates: int = 20
     avalanche: bool = True
     seed: int = 271828
+    boundary_plasticity: bool = False
 
     def __post_init__(self):
-        for name in ("enabled", "avalanche"):
+        for name in ("enabled", "avalanche", "boundary_plasticity"):
             if type(getattr(self, name)) is not bool:
                 raise ValueError(f"Diagnostic {name} must be boolean")
         for name in ("pair_resolution", "simplex_samples", "probe_samples", "gradient_interval", "fitting_samples"):
@@ -33,8 +64,10 @@ class DiagnosticsConfig:
             value = getattr(self, name)
             if type(value) is not int or value < 0:
                 raise ValueError(f"Diagnostic {name} must be a nonnegative integer")
-        if self.fitting_samples > 1270 or self.fitting_updates > 200 or self.seed >= 2 ** 63:
-            raise ValueError("Avalanche probes require samples <= 1270, updates <= 200 and seed < 2**63")
+        if self.fitting_samples > 1270 or self.fitting_updates > MAX_FITTING_UPDATES or self.seed >= 2 ** 63:
+            raise ValueError(f"Avalanche probes require samples <= 1270, updates <= {MAX_FITTING_UPDATES} and seed < 2**63")
+        if self.boundary_plasticity and not (self.enabled and self.avalanche and self.fitting_updates):
+            raise ValueError("boundary_plasticity requires diagnostics, Avalanche and positive fitting_updates")
         for name in ("margin_threshold", "softmax_temperature"):
             value = getattr(self, name)
             if not isfinite(value) or value <= 0:
