@@ -1,0 +1,105 @@
+import unittest
+
+import torch
+
+from cmorl.adam_controls import intervention
+from cmorl.avalanche_diagnostics import _dataset, _diagnostic_rng, _digest, _fit_branch, _fitting_panel, _FittingQ
+from scripts.probe_ftn_norm import ATOL, RTOL, MatchLayerNorm, norm, shared_groups
+from test_avalanche_diagnostics import DiagnosticAssertions, snapshot
+from test_ftn_wide import standard_agent
+
+
+class NormControls(DiagnosticAssertions):
+    def test_native_identity_through_real_avalanche_and_source_isolation(self):
+        from avalanche.benchmarks.scenarios.dataset_scenario import benchmark_from_datasets
+        agent = standard_agent(3)
+        x, y, _ = _fitting_panel(41, 16, 2, torch.float32)
+        before = snapshot(agent)
+        q, opt = intervention(agent, agent, 'v_step')
+        native_q, native_opt = intervention(agent, agent, 'v_step')
+        match = MatchLayerNorm(q, opt, native_q, native_opt)
+        with _diagnostic_rng(41):
+            data = _dataset(x, y)
+            benchmark = benchmark_from_datasets(train=[data], test=[data])
+            matched = _fit_branch(q, opt, benchmark, x, y, 5)
+            control_q, control_opt = intervention(agent, agent, 'v_step')
+            control = _fit_branch(control_q, control_opt, benchmark, x, y, 5)
+        self.assertEqual(matched, control)
+        self.assertEqual(_digest(opt.state_dict()), _digest(control_opt.state_dict()))
+        self.assertEqual(match.updates, 5)
+        self.assertEqual(len(match.rows), 25)
+        self.assertTrue(all(r['scale'] == 1 for r in match.rows))
+        self.assertNestedEqual(before, snapshot(agent))
+
+    def test_realized_norms_and_heads_with_equal_first_nonzero_gradient(self):
+        agent = standard_agent(3)
+        x, y, _ = _fitting_panel(41, 16, 2, torch.float32)
+        q, opt = intervention(agent, agent, 'shuffle_1')
+        native_q, native_opt = intervention(agent, agent, 'v_step')
+        raw_q, raw_opt = intervention(agent, agent, 'shuffle_1')
+        match = MatchLayerNorm(q, opt, native_q, native_opt)
+        criterion = torch.nn.MSELoss()
+        for update in range(2):
+            for model, optimizer in ((q, opt), (raw_q, raw_opt)):
+                optimizer.zero_grad(set_to_none=True)
+                criterion(_FittingQ(model)(x), y).backward()
+            self.assertEqual(_digest((q.state_dict(), [p.grad for p in q.parameters()])),
+                             _digest((raw_q.state_dict(), [p.grad for p in raw_q.parameters()])))
+            opt.step()
+            raw_opt.step()
+            self.assertEqual(_digest(q.heads.state_dict()), _digest(raw_q.heads.state_dict()))
+            for r in match.rows[update * 5:]:
+                self.assertLessEqual(r['absolute_error'], ATOL + RTOL * r['native_l2'])
+                if update == 0:
+                    self.assertEqual(r['actual_l2'], 0)
+        self.assertTrue(any(abs(r['scale'] - 1) > .01 for r in match.rows[5:]))
+        self.assertTrue(any(r['proposal_cosine'] < .999 for r in match.rows[5:] if r['proposal_cosine'] is not None))
+        # Follow the candidate's NEW gradients after trajectories diverge.
+        for _ in range(3):
+            opt.zero_grad(set_to_none=True)
+            criterion(_FittingQ(q)(x), y).backward()
+            opt.step()
+        self.assertEqual(match.updates, 5)
+        self.assertEqual({r['group'] for r in match.rows}, set(shared_groups(q)))
+
+    def test_zero_target_restores_backbone_without_changing_head_step(self):
+        agent = standard_agent(3)
+        q, opt = intervention(agent, agent, 'shuffle_1')
+        native_q, native_opt = intervention(agent, agent, 'v_step')
+        for group in native_opt.param_groups:
+            group['lr'] = 0.
+        before = {name: p.detach().clone() for name, p in q.named_parameters()}
+        match = MatchLayerNorm(q, opt, native_q, native_opt)
+        sum(p.square().sum() + p.sum() for p in q.parameters()).backward()
+        opt.step()
+        for name, p in q.named_parameters():
+            if not name.startswith('heads.'):
+                self.assertTrue(torch.equal(before[name], p))
+        self.assertTrue(any(r['proposed_l2'] > 0 for r in match.rows))
+        self.assertTrue(all(r['native_l2'] == r['actual_l2'] == 0 for r in match.rows))
+        self.assertGreater(norm([p for p in q.heads.parameters()]), 0)
+
+    def test_nonzero_reference_rejects_zero_proposal(self):
+        agent = standard_agent(3)
+        q, opt = intervention(agent, agent, 'shuffle_1')
+        native_q, native_opt = intervention(agent, agent, 'v_step')
+        for group in opt.param_groups:
+            group['lr'] = 0.
+        MatchLayerNorm(q, opt, native_q, native_opt)
+        sum(p.square().sum() + p.sum() for p in q.parameters()).backward()
+        with self.assertRaisesRegex(RuntimeError, 'zero proposal'):
+            opt.step()
+
+    def test_closures_and_shared_parameters_are_rejected(self):
+        agent = standard_agent(3)
+        q, opt = intervention(agent, agent, 'v_step')
+        with self.assertRaisesRegex(ValueError, 'isolated'):
+            MatchLayerNorm(q, opt, q, opt)
+        native_q, native_opt = intervention(agent, agent, 'v_step')
+        MatchLayerNorm(q, opt, native_q, native_opt)
+        with self.assertRaisesRegex(ValueError, 'externally computed'):
+            opt.step(lambda: None)
+
+
+if __name__ == '__main__':
+    unittest.main()

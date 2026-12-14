@@ -14,5 +14,6 @@
 | [SPEC-010：固定结构目标切换年龄探针](010-fixed-structure-age-probe.md) | 已实现有界开发诊断；单种子结果不构成结论 | 同一新目标、固定数据与预算下比较训练年龄 |
 | [SPEC-011：FTN 阶段边界的可塑性测量](011-ftn-boundary-plasticity.md) | 开发诊断 | 固定偏好长度、零输出起点、长拟合、特征谱和复用 |
 | [SPEC-012：定位拟合退化并延长 FTN 训练](012-ftn-attribution.md) | 开发对照 | 分组重置 Adam、配对输出头、预测增量和三种续训日程 |
+| [SPEC-013：控制 Adam 二阶矩置换后的更新幅度](013-ftn-adam-norm-control.md) | 有界机制对照 | 五组参数分别匹配更新范数，复用三个训练种子，核对原曲线 |
 
 研究构思在 [wiki](../wiki/README.md)，正式实现边界在本目录。后续 feature / patch / sunset 按 [研发约定](../runbook/README.md) 管理；不将未验证的研究方向标为已接受的算法结果。
