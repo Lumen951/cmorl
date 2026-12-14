@@ -10,6 +10,43 @@ from test_ftn_wide import standard_agent
 
 
 class NormControls(DiagnosticAssertions):
+    def test_split_groups_separate_biases_without_splitting_gru_paths(self):
+        q = standard_agent(2).q
+        groups = shared_groups(q, split_bias=True)
+        self.assertEqual(len(groups), 10)
+        for kind in ('weight', 'bias'):
+            self.assertEqual([id(p) for p in groups['preference_encoder.' + kind]],
+                             [id(getattr(q.preference_encoder, f'{kind}_{path}_l0')) for path in ('ih', 'hh')])
+            for i, layer in enumerate(q.shared.layers):
+                self.assertEqual([id(p) for p in groups[f'shared.layers.{i}.{kind}']],
+                                 [id(getattr(layer, kind))])
+
+    def test_split_realized_steps_match_independent_weight_and_bias_targets(self):
+        agent = standard_agent(3)
+        q, opt = intervention(agent, agent, 'shuffle_2')
+        ref, ref_opt = intervention(agent, agent, 'v_step')
+        joint, joint_opt = intervention(agent, agent, 'shuffle_2')
+        match = MatchLayerNorm(q, opt, *intervention(agent, agent, 'v_step'), split_bias=True)
+        MatchLayerNorm(joint, joint_opt, *intervention(agent, agent, 'v_step'))
+        x, y, _ = _fitting_panel(41, 16, 2, torch.float32)
+        for _ in range(2):
+            before = {k:p.detach().clone() for k,p in q.named_parameters()}
+            for model, optimizer in ((q, opt), (ref, ref_opt), (joint, joint_opt)):
+                optimizer.zero_grad(set_to_none=True)
+                torch.nn.MSELoss()(_FittingQ(model)(x), y).backward()
+                optimizer.step()
+            self.assertEqual(_digest(q.heads.state_dict()), _digest(joint.heads.state_dict()))
+            for layer in ['preference_encoder', *(f'shared.layers.{i}' for i in range(4))]:
+                for kind in ('weight', 'bias'):
+                    def displacement(model):
+                        return norm([p.detach() - before[k] for k,p in model.named_parameters()
+                                     if k.startswith(f'{layer}.{kind}')])
+                    target = displacement(ref)
+                    self.assertAlmostEqual(displacement(q), target, delta=ATOL + RTOL * target)
+        self.assertEqual(len(match.rows), 20)
+        self.assertNotEqual(_digest(q.state_dict()), _digest(joint.state_dict()))
+        self.assertEqual(_digest(opt.state_dict()), _digest(joint_opt.state_dict()))
+
     def test_native_identity_through_real_avalanche_and_source_isolation(self):
         from avalanche.benchmarks.scenarios.dataset_scenario import benchmark_from_datasets
         agent = standard_agent(3)

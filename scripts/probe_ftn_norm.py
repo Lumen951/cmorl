@@ -18,14 +18,24 @@ from cmorl.adam_controls import PERMUTATIONS, intervention
 
 
 CONDITIONS = ('v_step', *PERMUTATIONS, 'matched_1', 'matched_2')
+SPLIT_CONDITIONS = ('v_step', 'matched_1', 'matched_2', 'split_1', 'split_2')
 ATOL, RTOL = 2e-6, .005
 
 
-def shared_groups(q):
-    """One GRU group and one group per Linear, including each layer's biases."""
-    groups = {'preference_encoder': list(q.preference_encoder.parameters())}
-    groups.update({f'shared.layers.{i}': list(layer.parameters())
-                   for i, layer in enumerate(q.shared.layers)})
+def shared_groups(q, *, split_bias=False):
+    """Keep GRU input/recurrent tensors together within each parameter kind."""
+    modules = {'preference_encoder': q.preference_encoder}
+    modules.update({f'shared.layers.{i}': layer for i, layer in enumerate(q.shared.layers)})
+    groups = {}
+    for name, module in modules.items():
+        if not split_bias:
+            groups[name] = list(module.parameters())
+            continue
+        for kind in ('weight', 'bias'):
+            params = [p for key, p in module.named_parameters() if key.split('_')[0] == kind]
+            if not params:
+                raise ValueError(f'Missing {kind} in {name}')
+            groups[f'{name}.{kind}'] = params
     expected = {id(p) for name, p in q.named_parameters() if not name.startswith('heads.')}
     actual = [id(p) for group in groups.values() for p in group]
     if set(actual) != expected or len(actual) != len(expected):
@@ -45,7 +55,7 @@ class MatchLayerNorm:
     The output heads and both optimizers' moment recurrences remain untouched.
     Install only after making isolated q/Adam copies; no closures or serialization.
     """
-    def __init__(self, q, optimizer, native_q, native_optimizer):
+    def __init__(self, q, optimizer, native_q, native_optimizer, *, split_bias=False):
         self.optimizer = optimizer
         self.native_optimizer = native_optimizer
         self.parameters = dict(q.named_parameters())
@@ -56,7 +66,7 @@ class MatchLayerNorm:
             raise ValueError('Shadow parameters must be isolated')
         if _digest(q.state_dict()) != _digest(native_q.state_dict()):
             raise ValueError('Shadow must start at the same parameters')
-        self.groups = shared_groups(q)
+        self.groups = shared_groups(q, split_bias=split_bias)
         self.names = {id(p): name for name, p in self.parameters.items()}
         self.original_step = optimizer.step
         self.rows = []
@@ -102,18 +112,19 @@ class MatchLayerNorm:
         return result
 
 
-def verified_references(root, seed):
-    directory = root.parent / f'ftn7-wide-alignment-20261214-s{seed}'
+def verified_references(root, seed, mode):
+    directory = root.parent / f'ftn7-wide-{mode}-20261214-s{seed}'
     manifest = json.loads((directory / 'manifest.json').read_text())
     path = directory / 'evaluation' / 'diagnostics.jsonl'
     hashes = {a['path']: a['sha256'] for a in manifest['artifacts']}
     if manifest['status'] != 'completed' or sha256(path.read_bytes()).hexdigest() != hashes['evaluation/diagnostics.jsonl']:
-        raise ValueError('Unverified alignment reference')
-    return {(r['stage_index'] + 1, r['teacher']): r
-            for r in map(json.loads, path.read_text().splitlines())}
+        raise ValueError(f'Unverified {mode} reference')
+    records = {(r['stage_index'] + 1, r['teacher']): r
+               for r in map(json.loads, path.read_text().splitlines())}
+    return records, hashes['evaluation/diagnostics.jsonl']
 
 
-def run(root, output):
+def run(root, output, *, split_bias=False):
     from avalanche.benchmarks.scenarios.dataset_scenario import benchmark_from_datasets
     source, config = read_source(root)
     d = config['diagnostics']
@@ -122,12 +133,16 @@ def run(root, output):
     if len(config['schedule']) != 5 or config['recycling']['method'] != 'none' or config['weight_decay']:
         raise ValueError('Expected five-stage baseline without replacement or weight decay')
     teachers = list(range(271828, 271831))
-    references = verified_references(root, config['seed'])
+    conditions = SPLIT_CONDITIONS if split_bias else CONDITIONS
+    references, ref_digest = verified_references(root, config['seed'], 'norm' if split_bias else 'alignment')
     config['norm_probe'] = dict(source=source['run_id'], source_config=source['config_sha256'],
                                source_manifest=sha256((root / 'manifest.json').read_bytes()).hexdigest(),
-                               stages=[1, 5], teachers=teachers, conditions=list(CONDITIONS),
+                               stages=[1, 5], teachers=teachers, conditions=list(conditions),
                                permutations=PERMUTATIONS, native_reference='same_candidate_parameters_and_gradients',
                                grouping='GRU_and_each_shared_Linear_including_biases', atol=ATOL, rtol=RTOL)
+    if split_bias:
+        config['norm_probe'].update(split_grouping='weight_and_bias_separately_per_GRU_and_Linear',
+                                    reference_diagnostics_sha256=ref_digest)
     config['recording'].update(checkpoints=False, tensorboard=False)
     rows, movement_rows = [], []
     with RunTracker(output, config, tensorboard=False) as tracker:
@@ -147,21 +162,27 @@ def run(root, output):
                     reference = references[stage, teacher]
                     if reference['checkpoint_sha256'] != digest or reference['panel'] != panel:
                         raise ValueError('Reference checkpoint or teacher mismatch')
-                    for name in CONDITIONS:
-                        base_name = name.replace('matched_', 'shuffle_')
+                    for name in conditions:
+                        separate = name.startswith('split_')
+                        base_name = name.replace('matched_', 'shuffle_').replace('split_', 'shuffle_')
                         q, opt = intervention(agent, agent, base_name)
                         match = None
-                        if name.startswith('matched_'):
+                        if separate or name.startswith('matched_'):
                             native_q, native_opt = intervention(agent, agent, 'v_step')
-                            match = MatchLayerNorm(q, opt, native_q, native_opt)
+                            match = MatchLayerNorm(q, opt, native_q, native_opt, split_bias=separate)
                         result = _fit_branch(q, opt, benchmark, x, y, 1000)
                         starts.add((result['initial_weights_sha256'], result['initial_loss']))
                         if match:
-                            if match.updates != 1000 or len(match.rows) != 5000:
+                            if match.updates != 1000 or len(match.rows) != (10000 if separate else 5000):
                                 raise RuntimeError('Wrong matching update/group budget')
                             movement_rows.extend(dict(seed=config['seed'], teacher=teacher, stage=stage,
                                                       branch=name, **r) for r in match.rows)
-                        else:
+                        if separate:
+                            paired = branches[name.replace('split_', 'matched_')]
+                            if (paired['initial_optimizer_sha256'] != result['initial_optimizer_sha256'] or
+                                    paired['per_update_loss'][0] != result['per_update_loss'][0]):
+                                raise ValueError('Split and joint controls must share Adam start and first loss')
+                        elif split_bias or not match:
                             old = reference['branches'][name]
                             for key in ('initial_weights_sha256', 'initial_optimizer_sha256',
                                         'initial_loss', 'per_update_loss'):
@@ -186,6 +207,8 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--run', required=True, type=Path)
     parser.add_argument('--output', required=True, type=Path)
+    parser.add_argument('--split-bias', action='store_true',
+                        help='Compare joint and separate weight/bias norms against the verified norm run')
     args = parser.parse_args()
     torch.set_num_threads(1)
-    print(args.output, len(run(args.run, args.output)), 'fits', flush=True)
+    print(args.output, len(run(args.run, args.output, split_bias=args.split_bias)), 'fits', flush=True)
