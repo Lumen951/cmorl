@@ -2,6 +2,8 @@
 
 记录实际完成内容、验证与限制；研究假设不是实验结果。
 
+- [2026-12-14：宽 512 FTN-7 长程基线分析](2026-12-14-ftn-wide-analysis.md)
+- [2026-12-14：稳定性—可塑性长期研究方向与 FTN regret 反弹](2026-12-14-stability-plasticity-roadmap.md)
 - [2026-12-14：随机输出头的尺度对照](2026-12-14-ftn-head-scale.md)
 - [2026-12-13：旧预测、Adam 和增加目标的对照](2026-12-13-ftn-attribution.md)
 - [2026-12-13：FTN 训练前后的拟合能力](2026-12-13-boundary-plasticity.md)
