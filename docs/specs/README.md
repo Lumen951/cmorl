@@ -16,5 +16,6 @@
 | [SPEC-012：定位拟合退化并延长 FTN 训练](012-ftn-attribution.md) | 开发对照 | 分组重置 Adam、配对输出头、预测增量和三种续训日程 |
 | [SPEC-013：控制 Adam 二阶矩置换后的更新幅度](013-ftn-adam-norm-control.md) | 两批各 90 次拟合完成 | [权重与偏置拆分结果](../changelog/2026-12-14-ftn-adam-split.md)、合并对照和第 2 步重放 |
 | [SPEC-014：回收事件与参数／状态机制拆分](014-ftn-recycling-mechanism.md) | 事件审计与单次事件四组诊断完成 | 逐索引复选间隔、全部旧任务保持、固定合法 TD 标签；小面板过拟合，不作长期收益归因 |
+| [SPEC-015：FTN-7 上 CBP-style 成熟期对照](015-ftn-cbp-maturity.md) | 15 组完成；成熟期越长越差 | `maturity` 五档 × 三种子；实际替换量、恢复期占比、当前任务学习与旧任务保持 |
 
 研究构思在 [wiki](../wiki/README.md)，正式实现边界在本目录。后续 feature / patch / sunset 按 [研发约定](../runbook/README.md) 管理；不将未验证的研究方向标为已接受的算法结果。

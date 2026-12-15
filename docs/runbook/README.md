@@ -114,6 +114,22 @@ uv run --locked python -I scripts/plot_ftn_mechanism.py --events runs/example-ev
 
 第一项只读事件和评价日志，核对产物哈希及替换总数。第二项读取六个 CBP 阶段 4／5 快照，执行一次同选择的参数×m/v 四组诊断，每组最多 100 次固定全批更新，不新增环境交互；它不等于原生 CBP 长程训练，也不测未见新奖励。结果保存输入与代码哈希，属于有界开发诊断；正式训练仍须使用干净提交和完整运行记录。第三项生成旧目标回退、重复选择与留出误差曲线。环境候选和后续面板修订见[研究安排](../wiki/blue-print/recycling-mechanisms-and-environments.md)。
 
+## CBP-style 成熟期对照（2026-12-16）
+
+协议见 [SPEC-015](../specs/015-ftn-cbp-maturity.md)，结果见[成熟期对照记录](../changelog/2026-12-16-ftn-cbp-maturity.md)。15 组目录为 `runs/ftn7-wide-maturity-20261216-mat{20,100,500,1000,5000}-s{1,2,3}`，每档三个训练种子；宽度 512、五阶段各 100,002 步、每 10,010 步评价、保存阶段快照，仅 `--cbp-maturity` 与种子、运行目录不同。启动时在干净提交 `b180e5e`；每个进程设 `OMP_NUM_THREADS=1`。复跑时输出目录必须不存在，避免覆盖：
+
+```sh
+OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 .venv/bin/cmorl-core3-probe \
+  --config configs/ftn7-calibration.toml \
+  --ftn-data runs/assets/core3-ftn-17473bc2-20261203/fruit_data.py \
+  --seed 1 --steps-per-stage 100002 --width 512 --eval-interval 10010 \
+  --no-tensorboard --save-checkpoints --method cbp --cbp-maturity 100 \
+  --run-dir runs/example-maturity-mat100-s1
+uv run --locked python -I scripts/analyze_ftn_maturity.py --output runs/example-maturity-analysis
+```
+
+分析脚本核验 15 组 manifest、源码文件哈希、配置一致性、评价点和产物哈希，输出 `policy-summary.csv`、`stage-summary.csv`、`paired-differences.csv`、`recycling-summary.csv`、`event-summary.csv`、`dormancy-summary.csv`、`task-retention-summary.csv`、`provenance.csv` 及 `maturity-policy-curves`、`maturity-endpoints`、`maturity-recycling`、`maturity-task-retention` 四组 PNG、PDF、SVG。最新输出在 `runs/ftn7-wide-maturity-analysis-20261216`。结论只针对固定 `replacement_rate=.005` 下改变年龄门槛；预算匹配、更短门槛、年龄校正效用和功能成熟判据尚未执行。
+
 ## 在线 CORE3 风格诊断
 
 ```sh

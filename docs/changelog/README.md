@@ -2,6 +2,7 @@
 
 记录实际完成内容、验证与限制；研究假设不是实验结果。
 
+- [2026-12-16：FTN-7 宽 512 CBP-style 成熟期五档对照](2026-12-16-ftn-cbp-maturity.md)
 - [2026-12-15：脑科学机制线索与目标抽象、灵活切换构想](2026-12-15-brain-inspired-plasticity-and-goals.md)
 - [2026-12-15：CORE3 原图解读、FTN 逐任务保持与三环境接入计划](2026-12-15-core3-figure-comparison.md)
 - [2026-12-15：回收索引、旧目标遗忘与参数／Adam 局部拆分](2026-12-15-recycling-mechanism-audit.md)
