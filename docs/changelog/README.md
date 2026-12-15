@@ -2,6 +2,13 @@
 
 记录实际完成内容、验证与限制；研究假设不是实验结果。
 
+- [2026-12-15：脑科学机制线索与目标抽象、灵活切换构想](2026-12-15-brain-inspired-plasticity-and-goals.md)
+- [2026-12-15：CORE3 原图解读、FTN 逐任务保持与三环境接入计划](2026-12-15-core3-figure-comparison.md)
+- [2026-12-15：回收索引、旧目标遗忘与参数／Adam 局部拆分](2026-12-15-recycling-mechanism-audit.md)
+- [2026-12-15：宽 512 FTN-7 无回收、ReDo 与 CBP-style 三种子对照](2026-12-15-ftn-wide-recycling-results.md)
+- [2026-12-15：Adam 后续机制假设与 CBP/ReDo 研究安排](2026-12-15-adam-hypotheses-recycling-plan.md)
+
+- [2026-12-14：权重和偏置分别匹配，及第 2 步更新方向复核](2026-12-14-ftn-adam-split.md)
 - [2026-12-14：匹配每层步幅后的 Adam 二阶矩置换](2026-12-14-ftn-adam-norm-control.md)
 - [2026-12-14：宽 512 FTN-7 长程基线分析](2026-12-14-ftn-wide-analysis.md)
 - [2026-12-14：稳定性—可塑性长期研究方向与 FTN regret 反弹](2026-12-14-stability-plasticity-roadmap.md)

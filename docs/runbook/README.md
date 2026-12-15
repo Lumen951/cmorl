@@ -74,6 +74,46 @@ uv run --locked python -I -m cmorl.ftn_extension --run "$base" --arm expand \
 
 可用 `uv run --locked python -I scripts/probe_ftn_head_scale.py --run "$base" --output runs/example-head-scale-s1` 复测 0、0.1、0.3、1 倍随机头。正尺度各跑直接拟合和增量拟合，零头只拟合一次。结果见 `evaluation/head_scale.csv`；用相同种子和尺度对齐阶段 1 与阶段 5。先看配对差值，再跨种子平均。详细判据见 [预测增量拟合](../wiki/blue-print/ftn-residual-fitting.md)。
 
+## 分开匹配权重和偏置
+
+[步幅对照协议](../specs/013-ftn-adam-norm-control.md)使用本地可信的 FTN-7 快照。拆分实验需要同一种子首轮逐层匹配的记录 `runs/ftn7-wide-norm-20261214-s{seed}`。两轮共享同一套快照和教师。分析入口只读本批命名的三个种子，输出目录须尚未存在。若要重跑，使用新的父目录保存实验，按原命名组织对应的基线和参照，再给汇总命令传入 `--parent`。
+
+```sh
+uv run --locked python -I scripts/probe_ftn_norm.py --split-bias \
+  --run runs/ftn7-wide-20261214-none-s1 --output runs/ftn7-wide-split-20261214-s1
+# 种子 2、3 各用对应编号完成后汇总
+uv run --locked python -I scripts/analyze_ftn_norm.py --split-bias --replay \
+  --output runs/ftn7-wide-split-final-20261214
+```
+
+`--replay` 会读取可信的本地模型副本，重放头两次更新，核对参数、梯度和损失，生成 `second-step-replay.csv` 和方向对照图。只汇总记录时可省略此选项。先看 `split-summary.csv` 中的种子均值与总体降幅，再看 `split-comparisons.csv`。同一行的教师、快照和排列相同，`delta_average` 为拆分减合并，正数表示拆分后误差增加。再看 `norm_errors.csv` 核实分组精度。`second-step-allocation.csv` 只使用第 2 步，此时各组仍从同一参数和梯度出发。合并组的权重与偏置长度由提议值乘以共同缩放系数推算，未计入写回时的浮点舍入。拆分组记录的是实际位移。第 3 步起各分支可能已经走到不同位置，不能再这样反推。
+
+## 宽 512 FTN-7 ReDo / CBP 对照（2026-12-15）
+
+当前长程复测目录为 `runs/ftn7-wide-recycling-20261215-{none,redo,cbp}-s{1,2,3}`。每个种子依次运行三种方法；每种方法宽 512、五阶段各 100,002 步，共 500,010 交互与约 499,695 次更新。使用校准文件的 FTN-7 日程与基线超参数，评估每 10,010 步一次；只覆盖方法、种子、宽度、阶段预算、评价间隔、TensorBoard 和 checkpoint 记录设置。ReDo/CBP 使用 70k 探索性校准所用参数，尚未调参。此批用于检验三种训练种子下长期策略表现，不把旧的宽 64 单种子试验混作重复。
+
+复跑或分析前须检查每份 manifest 为 completed、训练总步数和 55 个阶段内评价点齐全、产物哈希通过；不得覆盖上述目录。manifest 会记录代码是否 dirty。逐方法比较时核对 `src/`、配置与依赖的哈希相同；文档改动会影响 dirty 标记，但不会进入训练源码哈希。正式复现仍应在所有改动提交后的干净版本重新运行。
+
+九组均已 completed，结果和分析见[宽 512 三种子对照](../changelog/2026-12-15-ftn-wide-recycling-results.md)。用以下命令复跑审计并生成图表；输出目录须尚未创建：
+
+```sh
+uv run --locked python -I scripts/plot_ftn_recycling.py --output runs/ftn7-wide-recycling-analysis-20261215
+```
+
+输出包含 `policy-curves`、`policy-endpoints`、`recycling-intensity` 和 `task-retention-curves` 四组 PNG、PDF、SVG，以及 `policy-summary.csv`、`stage-summary.csv`、`paired-differences.csv`、`recycling-summary.csv`、`task-retention-summary.csv`、`provenance.csv`。逐任务曲线参考 CORE3 图 3 的评价思路，每面板固定一个目标对，灰色是该任务训练期，未来留白；仍使用项目 regret，不是论文 HV。最新完整输出在 `runs/ftn7-core3-figure-comparison-final-20261215`。原图、解读和 Grid／Hopper／Ant 接入顺序见[四环境比较计划](../wiki/blue-print/core3-four-benchmark-comparison.md)。图分开展示当前阶段目标和始终固定的阶段 1 偏好，阴影是三个独立训练种子的最小—最大范围；回收强度图展示每个单元在全程平均被替换的次数。该图的替换总数来自各 run 的 `summary.json`，频率倒数不等于真实寿命。旧版图注已在 `runs/ftn7-wide-recycling-analysis-20261215-corrected` 修正，原输出保留。固定数据学习曲线和归因对照需另外报告，不从策略曲线单独推断机制。
+
+### 逐事件机制审计与局部拆分
+
+[本轮结果](../changelog/2026-12-15-recycling-mechanism-audit.md)补充了全部旧任务的保持、真实复选间隔和小面板过拟合。协议见 [SPEC-014](../specs/014-ftn-recycling-mechanism.md)。以下各命令的输出目录必须不存在：
+
+```sh
+uv run --locked python -I scripts/analyze_ftn_recycling_events.py --output runs/example-event-audit
+uv run --locked python -I -m cmorl.recycling_probe --output runs/example-factorial
+uv run --locked python -I scripts/plot_ftn_mechanism.py --events runs/example-event-audit --factorial runs/example-factorial --output runs/example-mechanism-figures
+```
+
+第一项只读事件和评价日志，核对产物哈希及替换总数。第二项读取六个 CBP 阶段 4／5 快照，执行一次同选择的参数×m/v 四组诊断，每组最多 100 次固定全批更新，不新增环境交互；它不等于原生 CBP 长程训练，也不测未见新奖励。结果保存输入与代码哈希，属于有界开发诊断；正式训练仍须使用干净提交和完整运行记录。第三项生成旧目标回退、重复选择与留出误差曲线。环境候选和后续面板修订见[研究安排](../wiki/blue-print/recycling-mechanisms-and-environments.md)。
+
 ## 在线 CORE3 风格诊断
 
 ```sh

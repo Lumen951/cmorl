@@ -42,3 +42,9 @@ FTN 的 [固定奖励表](https://github.com/lilh76/CORe3/blob/17473bc2b31eebdc7
 本项目独立实现的 FTN 路径使用 `(depth,index)` 状态、目标 ID/偏好 GRU、四层共享 MLP、每目标动作输出头和跨阶段奖励表。当前 pilot 宽度 64、每阶段 210 步；即时更新奖励表、单纯形均匀偏好、无额外三次偏好复制、固定 epsilon 和逐转移更新均与原版时序不同。它是正式环境上的移植验证，尚非完整论文复现；原论文完整规模未运行。
 
 当前实现差异与下一步验收见 [SPEC-004](../specs/004-core3-neuron-recycling.md)、[SPEC-006](../specs/006-experiment-tracking.md)。
+
+## 2026-12-15：论文原图与最新实验状态
+
+已重新阅读本地 IJCAI 正式论文第 5–6 页，保存用户提供的 Figure 2–3 截图至 `docs/wiki/papers/figures/core3-figures-2-3.png`，SHA-256 为 `0bb667d21fe0d50d233f8e5c35cc7cafffbbf723e96375a19903029ba002a05b`。用途是本地论文阅读和结果对照；图中 Ours 指原作者，不能标为本项目复现结果。版权和公开再分发许可未据截图重新认定，未发布图片到外部。
+
+[阅读卡](../wiki/papers/core3.md)解释整体 HV 与逐任务保持、Oracle 和 Finetune 的信息差异。当前已完成宽 512、三种子的 FTN 五阶段长程对照；它补齐了早期 pilot 的训练规模，但偏好、更新时序和评价差异仍在。Grid／Hopper／Ant 尚未接入，[下一轮计划](../wiki/blue-print/core3-four-benchmark-comparison.md)优先原 CORE3 Grid。此次上游源码重新获取未成功，精确地图和奖励模型实现疑点沿用此前记录，接入前仍需复核。

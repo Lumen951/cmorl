@@ -9,6 +9,53 @@ from test_avalanche_diagnostics import DiagnosticAssertions, snapshot
 from test_ftn_wide import standard_agent
 
 
+class SplitSummary(unittest.TestCase):
+    def test_prefix_uses_full_area_and_counts_boundary_once(self):
+        from scripts.analyze_ftn_norm import cumulative_gain
+        self.assertEqual(cumulative_gain([2,2,2], [2,3,0]), [0.,-12.5,0.])
+        self.assertEqual(cumulative_gain([2,2,2], [2,1,0]), [0.,12.5,50.])
+        with self.assertRaises(ValueError):
+            cumulative_gain([1,2], [1])
+
+    def test_gain_is_ratio_of_means_and_uses_all_seeds(self):
+        from scripts.analyze_ftn_norm import split_summary
+        pairs = [dict(stage=stage, seed=seed, native=seed, joint=seed, split=1,
+                      delta_average=1-seed, delta_area_0_100=0, delta_late=0, delta_final=0)
+                 for stage in (1,5) for seed in (1,2,3) for _ in range(6)]
+        rows = split_summary(pairs)
+        self.assertEqual([v['split_gain_pct'] for v in rows if v['seed']=='all'], [50.,50.])
+        with self.assertRaises(ValueError):
+            split_summary(pairs[:-1])
+
+    def test_second_step_compares_the_same_proposal_before_scaling(self):
+        from scripts.analyze_ftn_norm import second_step_allocation
+        grouped = {}
+        for perm in (1, 2):
+            for branch, group, n, p in [(f'matched_{perm}', 'layer', 5, 10),
+                                        (f'split_{perm}', 'layer.weight', 3, 8),
+                                        (f'split_{perm}', 'layer.bias', 4, 6)]:
+                grouped[5, 41, branch, group] = [None, dict(native_l2=n, proposed_l2=p,
+                                                           scale=n/p, actual_l2=n)]
+        result = second_step_allocation(grouped, 1, ['layer'], [(5, 41)])
+        self.assertEqual(result[0]['joint_bias_before_rounding'], 3)
+        self.assertEqual(result[0]['split_bias'], 4)
+        grouped[5, 41, 'split_2', 'layer.weight'][1]['proposed_l2'] = 7
+        with self.assertRaisesRegex(ValueError, 'Different second-step'):
+            second_step_allocation(grouped, 1, ['layer'], [(5, 41)])
+
+    def test_pairing_is_independent_of_input_order_and_keeps_delta_sign(self):
+        from scripts.analyze_ftn_norm import split_comparisons
+        rows = [dict(seed=1, stage=5, teacher=t, branch=b, average=t+v, area_0_100=v/2, late=v, final=v)
+                for t in (7, 3) for b, v in [('matched_2', 8), ('split_1', 3), ('v_step', 9),
+                                             ('matched_1', 2), ('split_2', 4)]]
+        pairs = split_comparisons(rows)
+        self.assertEqual([(r['teacher'], r['permutation'], r['delta_average']) for r in pairs],
+                         [(3, 1, 1), (3, 2, -4), (7, 1, 1), (7, 2, -4)])
+        self.assertEqual(pairs[1]['delta_area_0_100'], -2)
+        with self.assertRaises(ValueError):
+            split_comparisons([*rows, rows[0]])
+
+
 class NormControls(DiagnosticAssertions):
     def test_split_groups_separate_biases_without_splitting_gru_paths(self):
         q = standard_agent(2).q

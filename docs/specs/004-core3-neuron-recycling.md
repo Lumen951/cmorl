@@ -67,4 +67,6 @@ ReDo 先研究阈值、频率和作用层；CBP 先研究替换率、成熟度�
 5. 在诊断树实际运行三种方法，输出完整配置、逐阶段与阶段内评价、替换记录、版本和限制。单 seed/短时试运行只作程序诊断。
 6. 接入正式环境前记录代码/数据来源、版本、许可证和论文协议差异；四环境逐个验收，不用自造奖励冒充原版。
 
+2026-12-15 补充：[四环境对照计划](../wiki/blue-print/core3-four-benchmark-comparison.md)明确原 CORE3 基线、Finetune 与 Oracle 的差别，按 Grid→Hopper→Ant 推进；连续控制首轮只回收双 critic 共享层，actor 回收另列消融。Grid 通用五动作、奖励 ensemble 和完整 HV/SP/BWT 尚待接入，不能将当前 FTN 对照称为全部四环境复现。论文图 2／3 及来源见 [CORE3 阅读卡](../wiki/papers/core3.md)。
+
 对应研究讨论见 [研究路线](../wiki/blue-print/CMORL研究路线.md)，实际完成情况见 [变更记录](../changelog/README.md)。

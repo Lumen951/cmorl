@@ -8,7 +8,7 @@
 
 | 顺序 | 阅读卡 | 主要用途 | 原文入口 |
 | --- | --- | --- | --- |
-| 1 | [CORE3：持续目标与奖励复习](core3.md) | 明确目标切换、缺失奖励及旧目标评价的条件 | [IJCAI 正式版](https://www.ijcai.org/proceedings/2024/0490.pdf) |
+| 1 | [CORE3：持续目标与奖励复习](core3.md) | 目标切换、缺失奖励、Figure 2／3 原图解读与本项目对照 | [IJCAI 正式版](https://www.ijcai.org/proceedings/2024/0490.pdf) |
 | 2 | [Capacity loss / InFeR](capacity-loss.md) | 理解如何测量训练历史后的新函数学习能力 | [arXiv v2 PDF](https://arxiv.org/pdf/2204.09560v2) |
 | 3 | [CBP：维持长期学习能力](cbp.md) | 了解选择性神经元替换的实验依据 | [Nature 正式版](https://www.nature.com/articles/s41586-024-07711-7.pdf) |
 | 4 | [ReDo：休眠与回收](redo.md) | 理解当前数据分布上的低激活与回收 | [ICML PDF](https://proceedings.mlr.press/v202/sokar23a/sokar23a.pdf) |
