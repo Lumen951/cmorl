@@ -23,6 +23,7 @@ def main():
     parser.add_argument("--environment", choices=("diagnostic_tree", "ftn7"))
     parser.add_argument("--device", choices=("cpu", "mps", "cuda", "auto"))
     parser.add_argument("--method", choices=("none", "redo", "cbp"))
+    parser.add_argument("--cbp-age-correction", action="store_true", default=None)
     parser.add_argument("--train-reward-encoder", action="store_true", default=None)
     parser.add_argument("--no-tensorboard", action="store_true")
     checkpoints = parser.add_mutually_exclusive_group()
@@ -45,6 +46,8 @@ def main():
                    "cbp_rate": "replacement_rate", "cbp_maturity": "maturity", "cbp_decay": "decay"}
         recycle = {target: getattr(args, source) for source, target in mapping.items()
                    if getattr(args, source) is not None}
+        if args.cbp_age_correction is not None:
+            recycle["age_correction"] = True
         config = replace(config, **overrides, recycling=replace(config.recycling, **recycle))
         recording = replace(recording,
                             tensorboard=recording.tensorboard and not args.no_tensorboard,

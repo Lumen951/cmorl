@@ -128,6 +128,29 @@ class RecyclingTests(unittest.TestCase):
             self.assertEqual(recycler.ages[int(layer)][indices[0]], 0)
             self.assertEqual(recycler.utilities[int(layer)][indices[0]], 0)
 
+    def test_cbp_age_correction_changes_young_unit_ranking(self):
+        models = []
+        for age_correction in (False, True):
+            model = VectorQ(3, 4)
+            model.add_objectives(("a",))
+            target = deepcopy(model)
+            optimizer = torch.optim.Adam(model.parameters())
+            recycler = NeuronRecycler(
+                model,
+                RecyclingConfig(method="cbp", maturity=0, replacement_rate=0.25,
+                                decay=0.99, age_correction=age_correction),
+                1,
+            )
+            recycler.ages[0] = torch.tensor([1, 99, 500, 500])
+            recycler.utilities[0] = torch.tensor([0.10, 0.15, 0.50, 0.50])
+            recycler.ages[1] = torch.full((4,), 500)
+            recycler.utilities[1] = torch.full((4,), 0.50)
+            model.shared.activations = (torch.zeros(1, 4), torch.zeros(1, 4))
+            event = recycler.step(model, target, optimizer, 1)
+            models.append(event["layers"]["0"])
+        self.assertEqual(models[0], [0])
+        self.assertEqual(models[1], [1])
+
     def test_redo_period_and_relative_activity(self):
         model = VectorQ(3, 4)
         model.add_objectives(("a",))
@@ -169,6 +192,8 @@ class EndToEndDiagnosticTests(unittest.TestCase):
             ProbeConfig(batch_size=100, replay_capacity=10)
         with self.assertRaises(ValueError):
             RecyclingConfig(replacement_rate=float("nan"))
+        with self.assertRaises(ValueError):
+            RecyclingConfig(age_correction="yes")
 
 
 if __name__ == "__main__":

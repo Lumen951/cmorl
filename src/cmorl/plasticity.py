@@ -7,7 +7,7 @@ activity/outgoing vectors cross back from the model device for this control path
 """
 
 from dataclasses import asdict, dataclass
-from math import isfinite, sqrt
+from math import isfinite, log, sqrt
 
 import torch
 
@@ -20,6 +20,7 @@ class RecyclingConfig:
     replacement_rate: float = 0.001
     maturity: int = 100
     decay: float = 0.99
+    age_correction: bool = False
 
     def __post_init__(self):
         if self.method not in ("none", "redo", "cbp"):
@@ -34,6 +35,8 @@ class RecyclingConfig:
             raise ValueError("CBP maturity must be a nonnegative integer")
         if not isfinite(self.decay) or not 0 <= self.decay < 1:
             raise ValueError("CBP decay must lie in [0, 1)")
+        if type(self.age_correction) is not bool:
+            raise ValueError("CBP age correction must be a boolean")
 
 
 def _clear_moments(optimizer, parameter, indices, dimension):
@@ -99,7 +102,11 @@ class NeuronRecycler:
             "last_normalized_activity": self.last_scores,
             "adam_step_policy": "retain_per_parameter_counter_zero_selected_moments",
             "target_policy": "copy_recycled_slices_then_configured_periodic_update",
-            "cbp_utility": "ema_mean_abs_activation_times_sum_abs_outgoing_weights",
+            "cbp_utility": (
+                "age_corrected_ema_mean_abs_activation_times_sum_abs_outgoing_weights"
+                if self.config.age_correction else
+                "ema_mean_abs_activation_times_sum_abs_outgoing_weights"
+            ),
         }
 
     def state_dict(self):
@@ -144,7 +151,18 @@ class NeuronRecycler:
                 count = min(int(self.budgets[layer_index]), len(eligible))
                 if count == 0:
                     continue
-                order = torch.argsort(utility[eligible], stable=True)
+                candidates = utility[eligible]
+                if self.config.age_correction:
+                    # Divide the raw EMA by 1 - decay^age so young units are not
+                    # penalized only for starting from zero. Selection only; the
+                    # stored utility stays the raw EMA.
+                    ages_candidate = age[eligible].to(torch.float64)
+                    if self.config.decay > 0:
+                        correction = -torch.expm1(ages_candidate * log(self.config.decay))
+                    else:
+                        correction = torch.ones_like(ages_candidate)
+                    candidates = candidates.to(torch.float64) / correction
+                order = torch.argsort(candidates, stable=True)
                 indices = eligible[order[:count]]
                 self.budgets[layer_index] -= count
             if len(indices):
