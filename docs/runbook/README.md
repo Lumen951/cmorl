@@ -130,6 +130,80 @@ uv run --locked python -I scripts/analyze_ftn_maturity.py --output runs/example-
 
 分析脚本核验 15 组 manifest、源码文件哈希、配置一致性、评价点和产物哈希，输出 `policy-summary.csv`、`stage-summary.csv`、`paired-differences.csv`、`recycling-summary.csv`、`event-summary.csv`、`dormancy-summary.csv`、`task-retention-summary.csv`、`provenance.csv` 及 `maturity-policy-curves`、`maturity-endpoints`、`maturity-recycling`、`maturity-task-retention` 四组 PNG、PDF、SVG。最新输出在 `runs/ftn7-wide-maturity-analysis-20261216`。结论只针对固定 `replacement_rate=.005` 下改变年龄门槛；预算匹配、更短门槛、年龄校正效用和功能成熟判据尚未执行。
 
+## 按诊断选择刷新操作（SPEC-018）
+
+[蓝图](../wiki/blue-print/cause-conditioned-refresh.md)解释候选假设，[SPEC-018](../specs/018-cause-conditioned-refresh.md)固定本轮阈值与六臂。以下只读六个已有可信快照，在隔离副本上逐层执行一次干预，每臂最多 100 次固定数据拟合；不新增在线交互、不保存权重、不恢复此前中断的训练。每次输出必须使用新目录：
+
+```sh
+uv run --locked python -I -m cmorl.refresh_probe --output runs/example-refresh --updates 100
+uv run --locked python -I scripts/analyze_ftn_refresh.py --source runs/example-refresh --output runs/example-refresh-analysis
+```
+
+原生 Avalanche Naive 执行拟合；策略评价在训练之外。分析核验输入快照和输出哈希、六臂完整性及随机路由动作数量，先按层／阶段在种子内平均，再等权平均三个训练种子。原 CBP 的候选每层通常只有 2–3 个，因此先报告标签分布、随机分配是否相同，再判断路由有没有信息。固定旧偏好输出漂移只覆盖当前 replay 的状态，不代表旧任务保持；后者另看全部旧任务 regret。[变更和结果](../changelog/2026-12-16-cause-conditioned-refresh.md)明确本轮不包含未见新目标与闭环多次回收。
+
+### 功能成熟门槛与状态开关（SPEC-019）
+
+2026-12-17 已从提交 `b7bfa5b`、`2db1ae6`、`b2cd755`、`15f9058` 逐文件整合默认关闭的开关、测试、配置与脚本；原短程 pilot 产物不在本工作区，数字只作原分支记录引用。开关包括 `--cbp-outgoing-maturity`、`--cbp-outgoing-fraction`、`--cbp-adam-maturity`、`--cbp-adam-fraction` 与 `--cbp-retain-moments`，配置模板为 `configs/ftn7-cbp-maturity-gate.toml`。默认关闭时保持原 CBP／ReDo 数值路径；门槛按层内正值中位数计算，旧实现会同时缩窄候选池与后续预算；[SPEC-020](../specs/020-cbp-decoupled-refresh.md) 已把预算来源和资格过滤拆开。
+
+事件默认逐行写入 `train/events.jsonl`，命令行默认不把完整事件列表保留在内存；需要 `run()` 返回事件或旧式内存汇总时才加 `--retain-events`。`summary.json` 保存每层替换数、年龄合格数、门槛排除数、候选池数、预算不足计数与恢复直方图。核验与汇总入口为 `scripts/analyze_cbp_gate.py`，只读快照审计为 `scripts/analyze_cbp_maturity_signals.py`；两者输出目录均须不存在，运行方法见 `scripts/run_spec019.py --help`。
+
+## CBP 分离接口与有界配对（SPEC-020）
+
+先读 [CBP 研究交接](../wiki/blue-print/cbp-decoupled-refresh-handoff.md) 与 [SPEC-020](../specs/020-cbp-decoupled-refresh.md)。SPEC-020 的分离接口已实现：在线配置新增 `decoupled`、`selection_policy`、`refresh_operation` 与 `selection_seed`，CLI 对应 `--cbp-decoupled`、`--cbp-selection-policy`、`--cbp-refresh-operation` 与 `--cbp-selection-seed`；默认值保持旧路径。本地探针额外支持 `none` 操作。先做面板与事件审计，再运行阶段 A（选择信息）和阶段 B（刷新操作）的有界诊断；每次使用新的输出与分析目录：
+
+```sh
+uv run --locked python scripts/audit_cbp_decoupled_panel.py --output runs/example-panel-audit.json
+uv run --locked python -m cmorl.decoupled_probe --output runs/example-selection --phase selection --updates 100
+uv run --locked python -m cmorl.decoupled_probe --output runs/example-operation --phase operation --updates 100
+uv run --locked python scripts/analyze_cbp_decoupled.py --run runs/example-selection --output runs/example-selection-analysis
+uv run --locked python scripts/analyze_cbp_decoupled.py --run runs/example-operation --output runs/example-operation-analysis
+```
+
+本轮实际产物为 `runs/spec020-panel-audit-20261217.json`、`runs/spec020-selection-20261217`、`runs/spec020-operation-20261217` 及对应 `-analysis-20261217` 目录；结果见[变更记录](../changelog/2026-12-17-spec020-decoupled-probe.md)。实验不新增环境交互、不保存权重；固定面板拟合的留出误差上升只用于同快照配对比较，不把该探针当作长期训练或策略恢复证据。
+
+变化点、逐任务 regret 与绘图分析只读上述两个目录，输出目录须不存在：
+
+```sh
+uv run --locked python scripts/analyze_spec020_dynamics.py --output runs/example-dynamics
+```
+
+结果与图件说明见[变化点与逐任务比对](../changelog/2026-12-19-spec020-dynamics-analysis.md)。
+
+## 多任务年龄探针（SPEC-022）
+
+当前按 [SPEC-022](../specs/022-multitask-ftn-age-patch.md) 对 [SPEC-021](../specs/021-real-target-age-retention.md) 的修订执行：固定六槽位、四旧目标循环历史、完整循环边界上的同相位未见 water 测试，minerals 保留给后续独立复测。`src/cmorl/age_retention_probe.py` 与 `configs/ftn7-age-retention.toml` 已实现；开发种子 101、102 的校准表冻结 `U=1000` 与 `B=20000`（`B=2000/10000/20000` 均有完整校准记录），seed 1、2、3 为探索性重复，不能当确认结果。固定全路径行为库不含在线环境交互；未启动 CBP、恢复／预防或 FTN 自然日程。
+
+每个输出目录必须不存在；相同 seed 的数值记录可复现，并发运行会改变墙钟。校准与主探索命令示例：
+
+```sh
+uv run --locked cmorl-age-retention --config configs/ftn7-age-retention.toml --seed 1 --output runs/example-age-retention-s1
+uv run --locked python scripts/analyze_age_retention.py runs/example-age-retention-s1 --output runs/example-age-retention-analysis
+uv run --locked python scripts/audit_age_retention_modes.py runs/example-main runs/example-reference
+```
+
+`cmorl-age-retention` 默认保存 `manifest.json`、`summary.json`、适配与历史逐偏好 gzip 记录、逐点指标、配对摘要、补全与奖励表审计和优化器快照；命令行可覆盖 `--observation-mode main|full_reference`、`--adaptation-updates`、`--updates-per-stage`、`--snapshot-cycles` 与 `--new-objective`。主探索使用 `main`；`full_reference` 仅用于校准与信息参照。在当前全路径覆盖下，`main` 的旧目标补全值与真实标签逐项相等，`audit_age_retention_modes.py` 检查两者的评估产物和轨迹一致，并单独报告标签计数差异。
+
+本轮实际校准产物在 `runs/ftn7-age-retention-cal-u1000-b{2000,10000,20000}-s{101,102}`，主探索产物在 `runs/ftn7-age-retention-main-u1000-b20000-s{1,2,3}`，主分析在 `runs/ftn7-age-retention-main-analysis-20261220`，模式一致性审计在 `runs/ftn7-age-retention-cal-main-u1000-b20000-s101` 与 `runs/ftn7-age-retention-cal-u1000-b20000-s101` 之间执行；主探索结果见[变更记录](../changelog/2026-12-20-multitask-ftn-implementation.md)。后续按结果另立 CBP 恢复／预防与 minerals 复测批次，不重跑旧 SPEC-010 的已占用输出，也不覆盖现有 run。
+
+### 更长循环历史配置（SPEC-023）
+
+[SPEC-023](../specs/023-age-axis-extension-diagnosis.md) 的年龄轴延长仍复用同一入口，不另写训练循环。`configs/ftn7-age-retention-extended.toml` 固定 `snapshot_cycles = [1, 3, 6, 12, 18, 24]`、`evaluate_history_cycles_only = true`；其他字段与 SPEC-022 冻结协议保持一致。**后续任何更长历史的年龄配置都必须显式写出 `snapshot_cycles`（或命令行 `--snapshot-cycles`），并保持 `updates_per_stage`、`adaptation_updates`、`width`、数据、偏好和分支不变；最大快照循环决定历史总长度，不能只改输出名假设自动延长。** 若旧任务门槛要求继续扩到 36／48 循环，应在配置或冻结表中写明新的循环列表与成本，并新建输出目录，不能覆盖旧 run。
+
+历史扫描只读旧任务指标，不运行适应曲线、不读取 water／minerals 标签；P1 阶段用：
+
+```sh
+uv run --locked cmorl-age-retention --config configs/ftn7-age-retention-extended.toml --seed 101 --output runs/example-age-retention-ext-scan-s101 --history-only
+uv run --locked python scripts/analyze_age_axis_scan.py runs/example-age-retention-ext-scan-s101 --output runs/example-age-retention-ext-scan-analysis
+```
+
+`--history-only` 只写历史指标、阶段表、优化器快照和 `summary.json`，不生成 `adaptation-*` 文件。完整适应批次去掉该 flag（`evaluate_history_cycles_only = true` 仍只记录循环末历史指标）；只改快照列表时同一 seed 的历史前缀必须一致，测试见 `tests/test_age_retention_probe.py`。平台阈值与预算扫描结果须在读取扩展年龄的新目标曲线前冻结，不能由单次扫描结果直接进入探索或确认。
+
+## CMORL 非平稳奖励压力研究（SPEC-024）
+
+2026-12-21 优先级调整见 [CORE3 四环境长期可塑性计划](../wiki/blue-print/core3-long-horizon-plasticity.md)：第 11 节在复核 Nature 的 Methods、Extended Data Fig. 5／Table 5 后，优先研究 MO-Ant 五目标、20M 环境步和固定／变化摩擦配对；Hopper 是第二个文献支持的环境，Grid 不再是 Ant 的前置关卡。以下合成 FTN 方案只是可选诊断。其他环境尚无已验收训练入口，必须先验证奖励、连续控制、可学性与吞吐，不能直接启动 20M 作业。
+
+当前仅有研究规格，尚无实现入口或训练配置。先按 [SPEC-024](../specs/024-cmorl-nonstationary-plasticity-stress.md)实现版本化奖励任务与旧任务独立评价，再通过短程开发校准冻结任务流、预算和评价阈值；不得把 `ftn_extension.py --arm expand` 直接当成多种子新任务实验，也不得覆盖旧奖励表。首批只比较更新量匹配的静止重复与新增奖励目标流；奖励版本突变／逐步漂移另作机制诊断，自然 FTN 日程用于后续关联验证。训练计划不能以“必须出现退化”为目标；只有同一新任务上出现可重复的年龄相关学习变慢，才称为可塑性丧失证据；旧任务版本不变而学新任务后效用下降，才称为灾难性遗忘。CBP 恢复与预防实验需等待压力证据或另行明确研究问题，不在本规格草案下自动启动。
+
 ## 在线 CORE3 风格诊断
 
 ```sh

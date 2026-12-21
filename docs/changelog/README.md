@@ -2,6 +2,21 @@
 
 记录实际完成内容、验证与限制；研究假设不是实验结果。
 
+- [2026-12-21：CORE3 任务通俗说明与当前计划入口同步](2026-12-21-core3-task-explanation.md)
+- [2026-12-21：CORE3 四环境长期可塑性研究优先级](2026-12-21-core3-long-horizon-plan.md)
+- [2026-12-21：SPEC-024 CMORL 非平稳奖励压力实验草案](2026-12-21-cmorL-plasticity-stress-plan.md)
+- [2026-12-21：SPEC-023 更长循环配置实现与 P1 历史扫描](2026-12-21-age-axis-extension-implementation.md)
+- [2026-12-20：延长历史年龄轴的诊断规格草案与文献检索](2026-12-20-age-axis-diagnosis-plan.md)
+- [2026-12-20：SPEC-022 多任务年龄探针实现、开发校准与三种子探索](2026-12-20-multitask-ftn-implementation.md)
+- [2026-12-20：多任务年龄主实验与 FTN 自然序列计划](2026-12-20-multitask-ftn-plan.md)
+- [2026-12-19：真实未见目标年龄实验的开发计划](2026-12-19-age-retention-plan.md)
+- [2026-12-19：SPEC-020 现有产物的变化点与逐任务比对](2026-12-19-spec020-dynamics-analysis.md)
+- [2026-12-17：SPEC-020 分离接口与有界配对实验](2026-12-17-spec020-decoupled-probe.md)
+- [2026-12-17：CBP 分支整合与预算／资格／选择／操作规格草案](2026-12-17-cbp-branch-integration.md)
+- [2026-12-17：CBP 功能门槛六组短程 pilot 与流式记录](2026-12-17-cbp-gate-pilot.md)
+- [2026-12-17：CBP 成熟度信号快照审计与候选门槛](2026-12-17-cbp-maturity-signals.md)
+- [2026-12-17：CBP 后续研究方向与开发交接](2026-12-17-cbp-research-handoff.md)
+- [2026-12-16：按诊断标签分配参数／状态刷新](2026-12-16-cause-conditioned-refresh.md)
 - [2026-12-16：FTN-7 宽 512 CBP-style 成熟期五档对照](2026-12-16-ftn-cbp-maturity.md)
 - [2026-12-15：脑科学机制线索与目标抽象、灵活切换构想](2026-12-15-brain-inspired-plasticity-and-goals.md)
 - [2026-12-15：CORE3 原图解读、FTN 逐任务保持与三环境接入计划](2026-12-15-core3-figure-comparison.md)

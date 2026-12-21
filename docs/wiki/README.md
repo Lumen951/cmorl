@@ -2,11 +2,20 @@
 
 以中文记录文献分析、候选机制、反证条件与未定案设计；构想成熟后才转成开发规格。
 
-- [CORE3 四环境对照](blue-print/core3-four-benchmark-comparison.md)：原论文 Figure 2／3 与 FTN 逐任务曲线的区别，原 CORE3、ReDo、CBP 的公平比较，以及 Grid→Hopper→Ant 的验收顺序。
+- [用直观例子理解 CORE3 的四个环境](core3-tasks-explained.md)：面向非专业读者，解释 Ant、Hopper、Grid、FTN 的动作、目标和切换；附可直接转述的一分钟版本，并区分遗忘与可塑性下降。
+- [CORE3 四环境中的长期可塑性](blue-print/core3-long-horizon-plasticity.md)：当前研究优先级见第 11 节；MO-Ant 五目标、20M 环境步、固定／变化摩擦配对和 CORE3＋CBP 比较，先验收再冻结。尚未启动。
+- [CORE3 四环境对照](blue-print/core3-four-benchmark-comparison.md)：原论文 Figure 2／3 与 FTN 逐任务曲线的区别、环境验收和公平比较；原 Grid→Hopper→Ant 次序保留为历史计划，当前 Ant 不以 Grid 为前置。
 - [脑怎样兼顾稳定性与可塑性](blue-print/brain-inspired-plasticity-and-goals.md)：神经发生、突触周转、稳态可塑性与神经调质的文献线索；目标抽象与灵活切换目标的构想、实现方向和待检验零假设。
 - [相关论文与中文阅读卡](papers/README.md)：8 篇原文的阅读顺序、离线 PDF 路径、版本来源，以及可塑性与目标切换的研究边界。
 - [预测增量、输出头与 Adam 状态](blue-print/ftn-residual-fitting.md)：解释头部与 Adam 对照；新增早晚网络收益持续时间不同的四个假设、候选二阶矩调整及文献边界。
 - [回收机制拆分与环境选择](blue-print/recycling-mechanisms-and-environments.md)：逐索引审计、CBP／ReDo／优化器论文核对，以及 Resource Gathering、Minecart 与 Avalanche 的接口边界。
+- [多任务历史与 FTN 持续序列修订](../specs/022-multitask-ftn-age-patch.md)：2026-12-20 确认的当前开发计划；已完成实现、开发种子校准与三训练种子探索批次，四旧目标循环后控制年龄与未见目标，再做自然日程。
+- [延长年龄轴的诊断规格（草案）](../specs/023-age-axis-extension-diagnosis.md)：固定任务流的长年龄轴；已有 seed 101 的 120 循环适应结果，但单种子且纯 regret 末值触底，不能代表自然非平稳流。
+- [CMORL 非平稳奖励序列与可塑性压力实验（草案）](../specs/024-cmorl-nonstationary-plasticity-stress.md)：分开测试静止重复、奖励版本变化、目标扩张与自然 FTN 日程；测新目标学习、旧版本保持和 CBP 效果。
+- [年龄效应为何没有出现：文献线索](blue-print/age-plasticity-duration-difficulty.md)：Dohare 2024、Lyle 2022／2023／2024／2025 与 warm-start 研究的定向检索，对应到当前固定库年龄实验的解释边界。
+- [真实未见目标的年龄对照与旧能力保持](../specs/021-real-target-age-retention.md)：主规格的两目标设计已由 SPEC-022 修订，保留分叉、初始函数与统计约束。
+- [CBP 后续研究交接](blue-print/cbp-decoupled-refresh-handoff.md)：保留分离预算、资格、选择与操作的开发背景；顶部更新当前接手优先级，记录分支来源、阴性结果与配对限制。
+- [按诊断标签选择刷新操作](blue-print/cause-conditioned-refresh.md)：按当前测量选择参数／状态操作的可证伪候选；六臂、动作数量匹配的随机路由及低剂量诊断边界，执行见 SPEC-018。
 - [目标切换时的可塑性测试与神经元替换](blue-print/目标切换与可塑性研究计划.md)：区分已有 CBP/ReDo 开发结果与待做比较；安排回收、局部状态重置和旧偏好保护的对照。
 - [FTN 任务与三类能力的测量](ftn-task-and-measurement.md)：任务定义、保持、新学习与折中的区别，以及塑性结论需要的对照。
 - [CMORL 研究路线与文献边界](blue-print/CMORL研究路线.md)：稳定性与可塑性的长期目标、现有证据、四个假设、相关研究和环境安排。

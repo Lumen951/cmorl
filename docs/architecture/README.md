@@ -24,9 +24,9 @@
 | 已实现模块 | 职责 | 限制 |
 | --- | --- | --- |
 | `replay.py` | 阶段清空、有界原始转移，校验可见标签 | 仅阶段 replay；无历史记忆 |
-| `networks.py` | 小树两层 MLP；FTN 坐标/ID 偏好 GRU、四层 MLP 与动作输出头 | 共享宽度可配置，pilot 不等于论文全部设置 |
+| `networks.py` | 小树两层 MLP；FTN 坐标/ID 偏好 GRU、四层 MLP 与动作输出头；`FixedSlotFTNVectorQ` 从初始化分配全部六槽位头 | 共享宽度可配置，pilot 不等于论文全部设置 |
 | `ftn.py`、`reward_memory.py` | 固定官方 FTN 数据的校验/解析、阶段日程和持久奖励表 | 数据不随源码分发，表即时更新时序与原版不同 |
-| `plasticity.py` | Q MLP 的 ReDo/CBP，全部消费者、Adam 切片与 target 切片 | CPU/MPS Linear/ReLU 已实测，CUDA 待验；控制统计在 CPU，无净增宽 |
+| `plasticity.py` | Q MLP 的 ReDo/CBP，全部消费者、Adam 切片与 target 切片；可选出边／Adam 门槛、保留矩、预算／资格／选择／操作分离与流式事件测量 | CPU/MPS Linear/ReLU 已实测，CUDA 待验；控制统计在 CPU，无净增宽；分离与门槛功能默认关闭，在线操作不含 `none` |
 | `devices.py` | 显式设备选择、同步计时与加速器 RNG 隔离 | 不更改训练算法；GPU 不保证比 CPU 快 |
 | `core3_probe.py` | 在线交互、奖励补全、向量 Bellman、固定偏好与训练状态重建 | 小树与 FTN 共用在线训练，FTN 可调用隔离拟合。尚无 HV/SP 和自动续训入口 |
 | `experiment_config.py`、`experiment_cli.py` | 严格 TOML、显式 CLI 覆盖与新 run 目录 | 禁止未知字段和覆盖旧记录 |
@@ -40,6 +40,13 @@
 | `scripts/refit_boundaries.py` | 校验并重建阶段模型，用另一组样本与教师复测 | 只接受本机可信的阶段文件。复测记录的步数指向原训练 |
 | `coverage_probe.py` | 同起点的行为/更新偏好四组控制、掩码转移复用和标签使用计数 | SPEC-009 的有界阶段 5 off-policy 诊断；不改变默认采样，不提供年龄因果结论 |
 | `age_probe.py` | 固定结构目标切换、训练年龄分支、目标分量损失选择与精确 Q 评价 | SPEC-010 的单 seed FTN 开发探针；固定头数不等于 CORE3 动态扩头复现 |
+| `age_retention_probe.py`、`scripts/analyze_age_retention.py`、`scripts/audit_age_retention_modes.py` | [SPEC-022](../specs/022-multitask-ftn-age-patch.md) 与 [SPEC-023](../specs/023-age-axis-extension-diagnosis.md) 六槽位多任务循环历史、任意完整循环快照、`history_only` 历史扫描与循环末评价、共同切换父状态与 retain／reset 分叉、四旧任务与新旧组合特权评价、补全与 table 审计、main／reference 等价审计、manifest 哈希核验 | 固定全路径行为库与 CPU/MPS 单线程测量；只做固定数据受控年龄探针，未接在线历史、CBP、minerals 复测或 FTN 自然日程；SPEC-023 超长循环仍需按平台门槛冻结 |
+| `scripts/analyze_age_axis_scan.py` | 只读校验历史扫描 manifest／产物哈希，汇总每循环旧任务指标、候选平台阈值与优化器矩状态 | 仅用旧任务指标；阈值是草案候选，须开发种子冻结；不代表年龄效应结论 |
+| `refresh_probe.py` | 可信 CBP 快照→拟合数据诊断→逐层参数／状态六臂→Avalanche 固定全批拟合→独立特权策略评价 | [SPEC-018](../specs/018-cause-conditioned-refresh.md)；启发式标签，不修改在线 recycler；一次事件不能外推闭环收益 |
+| `scripts/run_spec019.py`、`scripts/analyze_cbp_gate.py` | SPEC-019 六组门槛 pilot 的批量入口与核验汇总 | 记录自然剂量与候选池，不替代固定预算的因果对照 |
+| `decoupled_probe.py`、`scripts/analyze_cbp_decoupled.py` | SPEC-020 共同快照上的选择信息与刷新操作配对诊断、状态动作分组面板、计划和操作审计 | 一次事件、固定数据拟合和特权评价隔离；不产生未见奖励证据，不保存权重 |
+| `scripts/audit_cbp_decoupled_panel.py` | 六个 CBP 快照的面板去重、门槛候选数、预算与缺口审计 | 只读审计，不训练或改写 checkpoint |
+| `scripts/analyze_cbp_maturity_signals.py` | 只读快照审计出边、Adam 二阶矩分布与门槛候选数 | 横截面测量，不改写 checkpoint，不训练或评价策略 |
 
 训练器只接收状态维度、阶段身份和带 mask 的转移。完整叶奖励只由环境和评价器使用，预测奖励不写回 replay。每阶段新头加入优化器，target 对齐在线网络；旧奖励头冻结，奖励编码器与状态头在首阶段后默认冻结。显式配置可继续训练奖励编码器，作为消融；FTN 则用跨阶段保留的表格模型，只写入观察过的奖励。
 

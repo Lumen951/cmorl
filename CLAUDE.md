@@ -45,6 +45,7 @@ AGENTS.md 与 CLAUDE.md 内容必须完全一致；修改时同步维护，检�
 | 环境与精确评估烟测 | `uv run --locked cmorl-smoke --seed 0 --output runs/smoke-uv.json` |
 | Avalanche 奖励回归 | `uv run --locked cmorl-avalanche-probe --seed 0 --epochs 5 --output runs/avalanche-probe.json` |
 | 在线神经元再生诊断 | `uv run --locked cmorl-core3-probe --method redo --output runs/core3-tree-redo.json` |
+| 多任务年龄探针（SPEC-022） | `uv run --locked cmorl-age-retention --config configs/ftn7-age-retention.toml --seed 1 --output runs/example-age-retention-s1` |
 | 本地训练轨迹 | `uv run --locked tensorboard --logdir runs --host 127.0.0.1 --port 6006` |
 | 入口一致性、行数与文档链接 | `uv run --locked python scripts/check_docs.py` |
 
@@ -72,6 +73,6 @@ AGENTS.md 与 CLAUDE.md 内容必须完全一致；修改时同步维护，检�
 | Avalanche 接入 | 固定奖励回归、FTN 固定偏好评价与隔离拟合；实际 Naive/插件指标 |
 | 在线 MORL | FTN-7 宽 512、三训练种子、五阶段各 100,002 步的无回收/ReDo/CBP 长程对照完成（探索性）；完整协议及其余环境待接入 |
 | 实验记录 | Git 记录源码；run 只保存配置/指标/哈希/标量，可选 checkpoint |
-| 可塑性研究 | Q 共享层 ReDo/CBP 与固定教师三分支诊断已接入；机制、配置与新方法待研究 |
+| 可塑性研究 | Q 共享层 ReDo/CBP、门槛与 SPEC-020 分离接口已接入；有界配对未确认方法收益，机制与新方法待研究；SPEC-022 六槽位多任务年龄探针已实现并完成校准与三种子探索（探索性）；SPEC-023 长循环配置与 101／102 的 24 循环历史扫描已完成，P2 待启动 |
 
 研究问题见 [研究蓝图](docs/wiki/blue-print/CMORL研究路线.md)，开发顺序见 [README](README.md)，交接见 [变更记录](docs/changelog/README.md)。
