@@ -6,10 +6,24 @@ Selection, age/utility statistics and replacement RNG stay on CPU; only reduced
 activity/outgoing vectors cross back from the model device for this control path.
 """
 
+from copy import deepcopy
 from dataclasses import asdict, dataclass
 from math import isfinite, log, sqrt
 
 import torch
+
+
+RECOVERY_BIN_EDGES = (
+    1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192,
+    16384, 32768, 65536, 131072, 262144, 524288, 10**9,
+)
+RECOVERY_NAMES = (
+    "outgoing_nonzero",
+    "outgoing_threshold",
+    "outgoing_median",
+    "adam_threshold",
+    "adam_median",
+)
 
 
 @dataclass(frozen=True)
@@ -21,6 +35,11 @@ class RecyclingConfig:
     maturity: int = 100
     decay: float = 0.99
     age_correction: bool = False
+    outgoing_maturity: bool = False
+    outgoing_fraction: float = 0.25
+    adam_maturity: bool = False
+    adam_fraction: float = 0.1
+    retain_moments: bool = False
 
     def __post_init__(self):
         if self.method not in ("none", "redo", "cbp"):
@@ -37,6 +56,27 @@ class RecyclingConfig:
             raise ValueError("CBP decay must lie in [0, 1)")
         if type(self.age_correction) is not bool:
             raise ValueError("CBP age correction must be a boolean")
+        for name in ("outgoing_maturity", "adam_maturity", "retain_moments"):
+            if type(getattr(self, name)) is not bool:
+                raise ValueError(f"CBP {name} must be a boolean")
+        for name in ("outgoing_fraction", "adam_fraction"):
+            value = getattr(self, name)
+            if not isfinite(value) or value < 0:
+                raise ValueError(f"CBP {name} must be finite and nonnegative")
+
+
+def positive_median(values):
+    positive = values[values > 0]
+    return positive.median() if bool(positive.any()) else None
+
+
+def relative_gate(values, fraction):
+    """Positive per-unit values at or above a fraction of the positive median."""
+    positive = values > 0
+    reference = positive_median(values)
+    if reference is None:
+        return torch.zeros_like(values, dtype=torch.bool)
+    return positive & (values >= fraction * reference)
 
 
 def _clear_moments(optimizer, parameter, indices, dimension):
@@ -47,7 +87,7 @@ def _clear_moments(optimizer, parameter, indices, dimension):
 
 
 @torch.no_grad()
-def recycle_units(model, target, optimizer, selections, generator):
+def recycle_units(model, target, optimizer, selections, generator, clear_moments=True):
     """Apply all incoming resets before outgoing zeros, including adjacent layers."""
     for layer_index, indices in selections.items():
         incoming = model.shared.layers[layer_index]
@@ -59,12 +99,14 @@ def recycle_units(model, target, optimizer, selections, generator):
         incoming.bias[indices.to(incoming.bias.device)] = torch.empty(
             len(indices), device="cpu"
         ).uniform_(-bound, bound, generator=generator).to(incoming.bias)
-        _clear_moments(optimizer, incoming.weight, indices, 0)
-        _clear_moments(optimizer, incoming.bias, indices, 0)
+        if clear_moments:
+            _clear_moments(optimizer, incoming.weight, indices, 0)
+            _clear_moments(optimizer, incoming.bias, indices, 0)
     for layer_index, indices in selections.items():
         for consumer in model.consumers(layer_index):
             consumer.weight.index_fill_(1, indices.to(consumer.weight.device), 0)
-            _clear_moments(optimizer, consumer.weight, indices, 1)
+            if clear_moments:
+                _clear_moments(optimizer, consumer.weight, indices, 1)
     # Copy only changed slices after both passes; preserve other target weights.
     for layer_index, indices in selections.items():
         source, destination = model.shared.layers[layer_index], target.shared.layers[layer_index]
@@ -93,14 +135,52 @@ class NeuronRecycler:
                           for layer in model.shared.layers]
         self.budgets = [0.0 for _ in model.shared.layers]
         self.replaced = [0 for _ in model.shared.layers]
+        self.gate_excluded = [0 for _ in model.shared.layers]
+        self.age_eligible_counts = [0 for _ in model.shared.layers]
+        self.candidate_pool_counts = [0 for _ in model.shared.layers]
+        self.budget_shortfall_counts = [0 for _ in model.shared.layers]
+        self.budget_shortfall_updates = [0 for _ in model.shared.layers]
+        self.recovery_histogram = {
+            name: [[0] * len(RECOVERY_BIN_EDGES) for _ in model.shared.layers]
+            for name in RECOVERY_NAMES
+        }
+        self.recovery_flags = {
+            name: [torch.zeros(layer.out_features, dtype=torch.bool, device="cpu")
+                   for layer in model.shared.layers]
+            for name in RECOVERY_NAMES
+        }
+        self._recovery_edges = torch.tensor(RECOVERY_BIN_EDGES, dtype=torch.long)
         self.last_scores = []
 
     def describe(self):
         return {
             **asdict(self.config),
             "replaced_per_layer": list(self.replaced),
+            "gate_excluded_per_layer": list(self.gate_excluded),
+            "age_eligible_per_layer": list(self.age_eligible_counts),
+            "candidate_pool_per_layer": list(self.candidate_pool_counts),
+            "budget_shortfall_per_layer": list(self.budget_shortfall_counts),
+            "budget_shortfall_updates_per_layer": list(self.budget_shortfall_updates),
+            "recovery_age_histogram": {
+                "bin_upper_edges": list(RECOVERY_BIN_EDGES),
+                "categories": {
+                    name: [list(counts) for counts in layers]
+                    for name, layers in self.recovery_histogram.items()
+                },
+            },
+            "recovery_category_definitions": {
+                "outgoing_nonzero": "outgoing L1 > 0 after the most recent recycle",
+                "outgoing_threshold": "outgoing L1 >= outgoing_fraction * positive layer median",
+                "outgoing_median": "outgoing L1 >= positive layer median",
+                "adam_threshold": "incoming weight exp_avg_sq row norm >= adam_fraction * positive layer median",
+                "adam_median": "incoming weight exp_avg_sq row norm >= positive layer median",
+            },
             "last_normalized_activity": self.last_scores,
-            "adam_step_policy": "retain_per_parameter_counter_zero_selected_moments",
+            "adam_step_policy": (
+                "retain_per_parameter_counter_retain_selected_moments"
+                if self.config.retain_moments else
+                "retain_per_parameter_counter_zero_selected_moments"
+            ),
             "target_policy": "copy_recycled_slices_then_configured_periodic_update",
             "cbp_utility": (
                 "age_corrected_ema_mean_abs_activation_times_sum_abs_outgoing_weights"
@@ -111,8 +191,17 @@ class NeuronRecycler:
 
     def state_dict(self):
         return {"ages": self.ages, "utilities": self.utilities, "budgets": list(self.budgets),
-                "replaced": list(self.replaced), "last_scores": self.last_scores,
-                "rng_state": self.generator.get_state()}
+                "replaced": list(self.replaced), "gate_excluded": list(self.gate_excluded),
+                "age_eligible_counts": list(self.age_eligible_counts),
+                "candidate_pool_counts": list(self.candidate_pool_counts),
+                "budget_shortfall_counts": list(self.budget_shortfall_counts),
+                "budget_shortfall_updates": list(self.budget_shortfall_updates),
+                "recovery_histogram": deepcopy(self.recovery_histogram),
+                "recovery_flags": {
+                    name: [flag.clone() for flag in layers]
+                    for name, layers in self.recovery_flags.items()
+                },
+                "last_scores": self.last_scores, "rng_state": self.generator.get_state()}
 
     def load_state_dict(self, state):
         # Checkpoint map_location may have moved these control tensors to the GPU.
@@ -120,8 +209,39 @@ class NeuronRecycler:
         self.utilities = [value.detach().cpu().clone() for value in state["utilities"]]
         self.budgets = list(state["budgets"])
         self.replaced = list(state["replaced"])
+        self.gate_excluded = list(state.get("gate_excluded", [0] * len(self.ages)))
+        self.age_eligible_counts = list(state.get("age_eligible_counts", [0] * len(self.ages)))
+        self.candidate_pool_counts = list(state.get("candidate_pool_counts", [0] * len(self.ages)))
+        self.budget_shortfall_counts = list(state.get("budget_shortfall_counts", [0] * len(self.ages)))
+        self.budget_shortfall_updates = list(state.get("budget_shortfall_updates", [0] * len(self.ages)))
+        saved_histogram = state.get("recovery_histogram", {})
+        self.recovery_histogram = {
+            name: [list(layer) for layer in saved_histogram.get(
+                name, [[0] * len(RECOVERY_BIN_EDGES) for _ in self.ages]
+            )]
+            for name in RECOVERY_NAMES
+        }
+        saved_flags = state.get("recovery_flags", {})
+        self.recovery_flags = {
+            name: [flag.detach().cpu().clone() for flag in saved_flags.get(
+                name, [torch.zeros(len(age), dtype=torch.bool) for age in self.ages]
+            )]
+            for name in RECOVERY_NAMES
+        }
         self.last_scores = state["last_scores"]
         self.generator.set_state(state["rng_state"].cpu())
+
+    def _record_recovery(self, layer_index, ages, masks):
+        for name, condition in masks.items():
+            flags = self.recovery_flags[name][layer_index]
+            newly = condition & ~flags
+            if bool(newly.any()):
+                bins = torch.bucketize(ages[newly], self._recovery_edges)
+                counts = torch.bincount(bins, minlength=len(RECOVERY_BIN_EDGES))
+                histogram = self.recovery_histogram[name][layer_index]
+                for index, count in enumerate(counts.tolist()):
+                    histogram[index] += count
+                flags |= condition
 
     @torch.no_grad()
     def step(self, model, target, optimizer, update):
@@ -146,9 +266,48 @@ class NeuronRecycler:
                 utility.mul_(self.config.decay).add_(
                     activity * outgoing, alpha=1 - self.config.decay
                 )
-                eligible = (age > self.config.maturity).nonzero().flatten()
+                age_eligible = age > self.config.maturity
+                self.age_eligible_counts[layer_index] += int(age_eligible.sum())
+                out_ref = positive_median(outgoing)
+                incoming = model.shared.layers[layer_index]
+                moments = optimizer.state.get(incoming.weight, {}).get("exp_avg_sq")
+                v_norm = (moments.detach().float().norm(dim=1).cpu()
+                          if moments is not None else torch.zeros_like(outgoing))
+                v_ref = positive_median(v_norm)
+                out_positive = outgoing > 0
+                adam_positive = v_norm > 0
+                out_threshold = (out_positive & (outgoing >= self.config.outgoing_fraction * out_ref)
+                                 if out_ref is not None else torch.zeros_like(age_eligible))
+                out_median = (out_positive & (outgoing >= out_ref)
+                              if out_ref is not None else torch.zeros_like(age_eligible))
+                adam_threshold = (adam_positive & (v_norm >= self.config.adam_fraction * v_ref)
+                                  if v_ref is not None else torch.zeros_like(age_eligible))
+                adam_median = (adam_positive & (v_norm >= v_ref)
+                               if v_ref is not None else torch.zeros_like(age_eligible))
+                self._record_recovery(layer_index, age, {
+                    "outgoing_nonzero": out_positive,
+                    "outgoing_threshold": out_threshold,
+                    "outgoing_median": out_median,
+                    "adam_threshold": adam_threshold,
+                    "adam_median": adam_median,
+                })
+                if self.config.outgoing_maturity or self.config.adam_maturity:
+                    gate = torch.ones_like(age_eligible)
+                    if self.config.outgoing_maturity:
+                        gate &= out_threshold
+                    if self.config.adam_maturity:
+                        gate &= adam_threshold
+                    self.gate_excluded[layer_index] += int((age_eligible & ~gate).sum())
+                    eligible = (age_eligible & gate).nonzero().flatten()
+                else:
+                    eligible = age_eligible.nonzero().flatten()
+                self.candidate_pool_counts[layer_index] += len(eligible)
                 self.budgets[layer_index] += len(eligible) * self.config.replacement_rate
-                count = min(int(self.budgets[layer_index]), len(eligible))
+                pending = int(self.budgets[layer_index])
+                if pending > len(eligible):
+                    self.budget_shortfall_counts[layer_index] += pending - len(eligible)
+                    self.budget_shortfall_updates[layer_index] += 1
+                count = min(pending, len(eligible))
                 if count == 0:
                     continue
                 candidates = utility[eligible]
@@ -170,11 +329,14 @@ class NeuronRecycler:
         self.last_scores = scores
         if not selections:
             return None
-        recycle_units(model, target, optimizer, selections, self.generator)
+        recycle_units(model, target, optimizer, selections, self.generator,
+                      clear_moments=not self.config.retain_moments)
         for layer_index, indices in selections.items():
             self.ages[layer_index][indices] = 0
             self.utilities[layer_index][indices] = 0
             self.replaced[layer_index] += len(indices)
+            for name in RECOVERY_NAMES:
+                self.recovery_flags[name][layer_index][indices] = False
         return {"update": update, "layers": {
             str(layer_index): indices.tolist() for layer_index, indices in selections.items()
         }}

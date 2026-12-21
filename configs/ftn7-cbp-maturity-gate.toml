@@ -1,0 +1,45 @@
+# SPEC-019: CBP functional maturity gates and Adam moment switching on FTN-7.
+# Full protocol: 5 stages x 100,002 interactions, width 512, seeds 1-3.
+# Arm-specific switches are passed explicitly by scripts/run_spec019.py so the
+# resolved config records each arm; defaults here match the cbp20 arm.
+[training]
+environment = "ftn7"
+device = "cpu"
+seed = 1
+steps_per_stage = 100002
+width = 512
+batch_size = 32
+replay_capacity = 10000
+warmup = 64
+learning_rate = 0.0003
+gamma = 0.99
+evaluation_gamma = 1.0
+epsilon = 0.2
+target_interval = 1
+target_tau = 0.005
+eval_interval = 10010
+updates_per_step = 1
+weight_decay = 0.0
+next_state_coefficient = 1.0
+train_reward_encoder_after_first = false
+
+[recycling]
+method = "cbp"
+period = 25
+threshold = 0.025
+replacement_rate = 0.005
+maturity = 20
+decay = 0.99
+age_correction = false
+outgoing_maturity = false
+outgoing_fraction = 0.25
+adam_maturity = false
+adam_fraction = 0.1
+retain_moments = false
+
+[recording]
+tensorboard = false
+log_interval = 100
+checkpoints = true
+weight_histograms = false
+detailed_evaluation = false

@@ -16,14 +16,20 @@ def main():
     parser.add_argument("--run-dir", type=Path)
     parser.add_argument("--ftn-data", type=Path)
     parser.add_argument("--output", type=Path, help="Optional legacy summary copy; full logs still use a run directory")
-    for flag in ("seed", "steps-per-stage", "width", "redo-period", "cbp-maturity", "log-interval", "eval-interval"):
+    for flag in ("seed", "steps-per-stage", "width", "redo-period", "cbp-maturity",
+                 "log-interval", "eval-interval"):
         parser.add_argument(f"--{flag}", type=int)
-    for flag in ("redo-threshold", "cbp-rate", "cbp-decay", "weight-decay"):
+    for flag in ("redo-threshold", "cbp-rate", "cbp-decay", "cbp-outgoing-fraction",
+                 "cbp-adam-fraction", "weight-decay"):
         parser.add_argument(f"--{flag}", type=float)
     parser.add_argument("--environment", choices=("diagnostic_tree", "ftn7"))
     parser.add_argument("--device", choices=("cpu", "mps", "cuda", "auto"))
     parser.add_argument("--method", choices=("none", "redo", "cbp"))
     parser.add_argument("--cbp-age-correction", action="store_true", default=None)
+    parser.add_argument("--cbp-outgoing-maturity", action="store_true", default=None)
+    parser.add_argument("--cbp-adam-maturity", action="store_true", default=None)
+    parser.add_argument("--cbp-retain-moments", action="store_true", default=None)
+    parser.add_argument("--retain-events", action="store_true", default=None)
     parser.add_argument("--train-reward-encoder", action="store_true", default=None)
     parser.add_argument("--no-tensorboard", action="store_true")
     checkpoints = parser.add_mutually_exclusive_group()
@@ -43,11 +49,17 @@ def main():
         if args.train_reward_encoder is not None:
             overrides["train_reward_encoder_after_first"] = args.train_reward_encoder
         mapping = {"method": "method", "redo_period": "period", "redo_threshold": "threshold",
-                   "cbp_rate": "replacement_rate", "cbp_maturity": "maturity", "cbp_decay": "decay"}
+                   "cbp_rate": "replacement_rate", "cbp_maturity": "maturity", "cbp_decay": "decay",
+                   "cbp_outgoing_fraction": "outgoing_fraction",
+                   "cbp_adam_fraction": "adam_fraction"}
         recycle = {target: getattr(args, source) for source, target in mapping.items()
                    if getattr(args, source) is not None}
-        if args.cbp_age_correction is not None:
-            recycle["age_correction"] = True
+        for source, target in (("cbp_age_correction", "age_correction"),
+                               ("cbp_outgoing_maturity", "outgoing_maturity"),
+                               ("cbp_adam_maturity", "adam_maturity"),
+                               ("cbp_retain_moments", "retain_moments")):
+            if getattr(args, source) is not None:
+                recycle[target] = True
         config = replace(config, **overrides, recycling=replace(config.recycling, **recycle))
         recording = replace(recording,
                             tensorboard=recording.tensorboard and not args.no_tensorboard,
@@ -64,7 +76,8 @@ def main():
     directory = args.run_dir if args.run_dir is not None else automatic_run_dir(config)
     with RunTracker(directory, resolved, tensorboard=recording.tensorboard,
                     log_interval=recording.log_interval, config_source=args.config) as tracker:
-        result = run(config, ftn_data=args.ftn_data, tracker=tracker)
+        result = run(config, ftn_data=args.ftn_data, tracker=tracker,
+                     retain_events=bool(args.retain_events))
         tracker.summary(result)
     if args.output is not None:
         args.output.parent.mkdir(parents=True, exist_ok=True)

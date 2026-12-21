@@ -144,6 +144,23 @@ class TrackingTests(unittest.TestCase):
             self.assertNotIn("curve", summary["results"][0])
             self.assertNotIn("preferences", summary["results"][0]["final_evaluation"]["all_seen"])
 
+    def test_cli_style_streaming_can_drop_in_memory_events(self):
+        config = ProbeConfig(steps_per_stage=12, eval_interval=6, batch_size=4,
+                             warmup=4, width=8, recycling=RecyclingConfig(
+                                 method="cbp", maturity=0, replacement_rate=0.5))
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "streamed"
+            recorded = RecordingConfig(tensorboard=False)
+            with RunTracker(path, resolved(config, recorded), tensorboard=False) as tracker:
+                result = run(config, tracker=tracker, retain_events=False)
+                tracker.summary(result)
+            self.assertEqual(result["recycling_events"], [])
+            events = [json.loads(line) for line in
+                      (path / "train/events.jsonl").read_text().splitlines()]
+            self.assertGreaterEqual(sum(event.get("type") == "neuron_recycling" for event in events), 1)
+            full = run(config)
+            self.assertGreaterEqual(len(full["recycling_events"]), 1)
+
     def test_failures_and_interruptions_leave_records(self):
         with TemporaryDirectory() as folder:
             for name, exception, status in (("failed", RuntimeError("test failure"), "failed"),

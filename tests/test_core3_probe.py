@@ -161,6 +161,101 @@ class RecyclingTests(unittest.TestCase):
         self.assertIsNone(recycler.step(model, target, optimizer, 1))
         self.assertEqual(recycler.step(model, target, optimizer, 2)["layers"], {"0": [0]})
 
+    def test_cbp_outgoing_gate_excludes_unrecovered_units(self):
+        model = VectorQ(3, 4)
+        model.add_objectives(("a",))
+        with torch.no_grad():
+            for consumer in (model.shared.layers[1], model.heads[0]):
+                consumer.weight.zero_()
+                consumer.weight[:, 1] = 1.0
+        target = deepcopy(model)
+        optimizer = torch.optim.Adam(model.parameters())
+        recycler = NeuronRecycler(model, RecyclingConfig(
+            method="cbp", maturity=0, replacement_rate=1.0, decay=0.5,
+            outgoing_maturity=True, outgoing_fraction=0.5), 1)
+        recycler.ages = [torch.ones(4, dtype=torch.long) for _ in range(2)]
+        model.shared.activations = (torch.ones(1, 4), torch.ones(1, 4))
+        event = recycler.step(model, target, optimizer, 1)
+        self.assertEqual(event["layers"], {"0": [1], "1": [1]})
+        self.assertEqual(recycler.gate_excluded, [3, 3])
+
+    def test_cbp_adam_gate_uses_incoming_weight_second_moments(self):
+        model = VectorQ(3, 4)
+        model.add_objectives(("a",))
+        target = deepcopy(model)
+        optimizer = torch.optim.Adam(model.parameters())
+        for layer in model.shared.layers:
+            moments = torch.zeros_like(layer.weight)
+            moments[1] = 1.0
+            optimizer.state[layer.weight] = {"step": torch.tensor(1.0),
+                "exp_avg": torch.zeros_like(layer.weight), "exp_avg_sq": moments}
+        recycler = NeuronRecycler(model, RecyclingConfig(
+            method="cbp", maturity=0, replacement_rate=1.0, decay=0.5,
+            adam_maturity=True, adam_fraction=0.5), 1)
+        recycler.ages = [torch.ones(4, dtype=torch.long) for _ in range(2)]
+        model.shared.activations = (torch.ones(1, 4), torch.ones(1, 4))
+        event = recycler.step(model, target, optimizer, 1)
+        self.assertEqual(event["layers"], {"0": [1], "1": [1]})
+        self.assertEqual(recycler.gate_excluded, [3, 3])
+
+    def test_cbp_retain_moments_keeps_selected_optimizer_state(self):
+        model = VectorQ(3, 4)
+        model.add_objectives(("a",))
+        target = deepcopy(model)
+        optimizer = torch.optim.Adam(model.parameters())
+        for parameter in model.parameters():
+            optimizer.state[parameter] = {"step": torch.tensor(1.0),
+                "exp_avg": torch.ones_like(parameter), "exp_avg_sq": torch.full_like(parameter, 2.0)}
+        recycler = NeuronRecycler(model, RecyclingConfig(
+            method="cbp", maturity=0, replacement_rate=1.0, decay=0.5,
+            retain_moments=True), 1)
+        recycler.ages = [torch.ones(4, dtype=torch.long) for _ in range(2)]
+        model.shared.activations = (torch.ones(1, 4), torch.ones(1, 4))
+        before = {name: parameter.detach().clone() for name, parameter in model.named_parameters()}
+        event = recycler.step(model, target, optimizer, 1)
+        self.assertEqual(set(event["layers"]), {"0", "1"})
+        for layer in model.shared.layers:
+            state = optimizer.state[layer.weight]
+            self.assertTrue(torch.equal(state["exp_avg"], torch.ones_like(layer.weight)))
+            self.assertTrue(torch.equal(state["exp_avg_sq"], torch.full_like(layer.weight, 2.0)))
+            self.assertEqual(state["step"].item(), 1.0)
+        self.assertFalse(torch.equal(model.shared.layers[0].weight, before["shared.layers.0.weight"]))
+
+    def test_cbp_recovery_histogram_and_candidate_counters(self):
+        model = VectorQ(3, 4)
+        model.add_objectives(("a",))
+        with torch.no_grad():
+            for consumer in (model.shared.layers[1], model.heads[0]):
+                consumer.weight.zero_()
+                consumer.weight[:, 1] = 1.0
+        target = deepcopy(model)
+        optimizer = torch.optim.Adam(model.parameters())
+        for layer in model.shared.layers:
+            optimizer.state[layer.weight] = {
+                "step": torch.tensor(1.0), "exp_avg": torch.zeros_like(layer.weight),
+                "exp_avg_sq": torch.ones_like(layer.weight),
+            }
+        recycler = NeuronRecycler(model, RecyclingConfig(
+            method="cbp", maturity=0, replacement_rate=0.0, decay=0.5,
+            outgoing_maturity=True, outgoing_fraction=0.5,
+            adam_maturity=True, adam_fraction=0.5), 1)
+        model.shared.activations = (torch.ones(1, 4), torch.ones(1, 4))
+        self.assertIsNone(recycler.step(model, target, optimizer, 1))
+        self.assertEqual(recycler.age_eligible_counts, [4, 4])
+        self.assertEqual(recycler.candidate_pool_counts, [1, 1])
+        self.assertEqual(recycler.gate_excluded, [3, 3])
+        histogram = recycler.describe()["recovery_age_histogram"]
+        for layer in range(2):
+            self.assertEqual(sum(histogram["categories"]["outgoing_nonzero"][layer]), 1)
+            self.assertEqual(sum(histogram["categories"]["outgoing_threshold"][layer]), 1)
+            self.assertEqual(sum(histogram["categories"]["outgoing_median"][layer]), 1)
+            self.assertEqual(sum(histogram["categories"]["adam_median"][layer]), 4)
+        restored = NeuronRecycler(model, RecyclingConfig(
+            method="cbp", maturity=0, replacement_rate=0.0), 1)
+        restored.load_state_dict(recycler.state_dict())
+        self.assertEqual(restored.describe()["recovery_age_histogram"],
+                         recycler.describe()["recovery_age_histogram"])
+
 
 class EndToEndDiagnosticTests(unittest.TestCase):
     def test_three_methods_run_and_reproduce_without_research_claims(self):
@@ -194,6 +289,12 @@ class EndToEndDiagnosticTests(unittest.TestCase):
             RecyclingConfig(replacement_rate=float("nan"))
         with self.assertRaises(ValueError):
             RecyclingConfig(age_correction="yes")
+        with self.assertRaises(ValueError):
+            RecyclingConfig(outgoing_maturity="yes")
+        with self.assertRaises(ValueError):
+            RecyclingConfig(adam_fraction=-1.0)
+        with self.assertRaises(ValueError):
+            RecyclingConfig(retain_moments=1)
 
 
 if __name__ == "__main__":

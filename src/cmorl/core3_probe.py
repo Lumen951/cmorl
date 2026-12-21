@@ -241,7 +241,7 @@ class TreeAgent:
                 for parameter, previous in zip(self.q.parameters(), parameters_before)) ** 0.5
         self.update_count += 1
         with torch.no_grad():
-            before = self.q(states, actions, preferences).clone()
+            before = q_prediction.detach().clone()
         event = self.recycler.step(self.q, self.target, self.q_optimizer, self.update_count)
         if event is not None:
             with torch.no_grad():
@@ -378,7 +378,7 @@ def resolved_configuration(config, definition, schedule, source):
             "environment_definition_sha256": sha256(json.dumps(asdict(definition), sort_keys=True).encode()).hexdigest()}
 
 
-def run(config: ProbeConfig = None, *, ftn_data=None, tracker=None):
+def run(config: ProbeConfig = None, *, ftn_data=None, tracker=None, retain_events=True):
     config = config or ProbeConfig()
     definition, schedule, source = prepare_environment(config, ftn_data)
     if config.steps_per_stage % definition.depth:
@@ -390,7 +390,7 @@ def run(config: ProbeConfig = None, *, ftn_data=None, tracker=None):
     torch.set_num_threads(1)
     try:
         with isolated_rng(device, config.seed):
-            result = _run(config, definition, schedule, source, tracker)
+            result = _run(config, definition, schedule, source, tracker, retain_events=retain_events)
             synchronize(device)
     finally:
         torch.set_num_threads(previous_threads)
@@ -398,7 +398,7 @@ def run(config: ProbeConfig = None, *, ftn_data=None, tracker=None):
     return result
 
 
-def _run(config, definition, schedule, source, tracker):
+def _run(config, definition, schedule, source, tracker, *, retain_events=True):
     agent = TreeAgent(2 ** (definition.depth + 1) - 1, config)
     records, events = [], []
     total_steps = 0
@@ -491,7 +491,8 @@ def _run(config, definition, schedule, source, tracker):
                             if agent.update_count % tracker.log_interval == 0:
                                 tracker.network_diagnostics(agent)
                         if event is not None:
-                            events.append({**event, "stage": stage.name, "environment_step": total_steps})
+                            if retain_events:
+                                events.append({**event, "stage": stage.name, "environment_step": total_steps})
                             if tracker is not None:
                                 tracker.event({"type": "neuron_recycling", **event})
             if tracker is not None:
