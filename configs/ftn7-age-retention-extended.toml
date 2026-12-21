@@ -1,0 +1,35 @@
+# SPEC-023 extended multi-task FTN history age-axis configuration (2026-12-21).
+# Longer age axis: complete-cycle snapshots at 1, 3, 6, 12, 18 and 24 cycles
+# (4,000 to 96,000 history updates at U=1000 updates per stage). Keep all other
+# fields identical to the frozen SPEC-022 protocol when comparing age effects.
+# For the P1 old-mastery scan run with:
+#   --history-only --history-cycle-evaluation-only
+# For full adaptation runs omit those flags; evaluate_history_cycles_only stays
+# true so history metrics are recorded at complete-cycle boundaries.
+# Seeds 1, 2, 3 are exploratory; development seeds 101, 102 are used to freeze
+# thresholds and the adaptation-budget calibration before exploration.
+[experiment]
+asset = "runs/assets/core3-ftn-17473bc2-20261203/fruit_data.py"
+output = "runs/ftn7-age-retention-ext-s1"
+seed = 1
+width = 512
+updates_per_stage = 1000
+adaptation_updates = 20000
+snapshot_cycles = [1, 3, 6, 12, 18, 24]
+batch_size = 32
+replay_capacity = 2048
+learning_rate = 0.0003
+gamma = 0.99
+evaluation_gamma = 1.0
+target_interval = 1
+target_tau = 0.005
+weight_decay = 0.0
+observation_mode = "main"
+eval_interval = 100
+early_steps = [1, 2, 5, 10, 20, 50, 100]
+branches = ["retain", "reset_optimizer"]
+new_objective = "water"
+evaluate_history_stages = true
+evaluate_history_cycles_only = true
+history_only = false
+device = "cpu"

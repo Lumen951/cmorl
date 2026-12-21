@@ -1,0 +1,38 @@
+# SPEC-023 long-history configuration (2026-12-21).
+# Purpose: push the fixed-library multi-task history far past the 24-cycle
+# development scan so that a plasticity-loss signal has room to appear.
+# Age axis: complete-cycle snapshots at 1, 3, 6, 12, 24, 48, 96 and 120 cycles,
+# i.e. 4,000 to 480,000 history updates at U=1000 updates per stage.
+# This length matches the earlier FTN-7 long-run anchor of 500,010 environment
+# steps, which is the scale where the CBP paper reports plasticity loss.
+# Every other protocol field stays identical to the frozen SPEC-022 setup;
+# only the cycle list changes.  For a read-only history scan run with:
+#   --history-only --history-cycle-evaluation-only
+# Future longer histories must keep writing the full cycle list explicitly in
+# this table: the largest entry alone decides how much history is trained.
+[experiment]
+asset = "runs/assets/core3-ftn-17473bc2-20261203/fruit_data.py"
+output = "runs/ftn7-age-retention-long-scan-s101"
+seed = 101
+width = 512
+updates_per_stage = 1000
+adaptation_updates = 20000
+snapshot_cycles = [1, 3, 6, 12, 24, 48, 96, 120]
+batch_size = 32
+replay_capacity = 2048
+learning_rate = 0.0003
+gamma = 0.99
+evaluation_gamma = 1.0
+target_interval = 1
+target_tau = 0.005
+weight_decay = 0.0
+observation_mode = "main"
+eval_interval = 100
+early_steps = [1, 2, 5, 10, 20, 50, 100]
+branches = ["retain", "reset_optimizer"]
+new_objective = "water"
+evaluate_history_stages = true
+evaluate_history_cycles_only = true
+history_only = true
+history_mechanism_diagnostics = true
+device = "cpu"

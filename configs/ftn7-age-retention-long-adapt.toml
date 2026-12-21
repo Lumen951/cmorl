@@ -1,0 +1,36 @@
+# SPEC-023 P2 adaptation configuration (2026-12-21).
+# Purpose: take snapshots along the long age axis and measure how fast a new
+# objective is learned at each age, so that plasticity loss can be separated
+# from ordinary forgetting.
+# History is identical to configs/ftn7-age-retention-long.toml (the same
+# snapshot-cycle list decides how much history is trained), but history_only is
+# false so every listed cycle is cloned into a snapshot and adapted.
+# The new objective, adaptation budget and branch list stay at the frozen
+# SPEC-022 values, so ages are comparable with the earlier three-age probe.
+# Future runs on a longer axis must keep the full cycle list explicit here.
+[experiment]
+asset = "runs/assets/core3-ftn-17473bc2-20261203/fruit_data.py"
+output = "runs/ftn7-age-retention-long-adapt-s101"
+seed = 101
+width = 512
+updates_per_stage = 1000
+adaptation_updates = 20000
+snapshot_cycles = [1, 6, 24, 48, 96, 120]
+batch_size = 32
+replay_capacity = 2048
+learning_rate = 0.0003
+gamma = 0.99
+evaluation_gamma = 1.0
+target_interval = 1
+target_tau = 0.005
+weight_decay = 0.0
+observation_mode = "main"
+eval_interval = 100
+early_steps = [1, 2, 5, 10, 20, 50, 100]
+branches = ["retain", "reset_optimizer"]
+new_objective = "water"
+evaluate_history_stages = true
+evaluate_history_cycles_only = true
+history_only = false
+history_mechanism_diagnostics = false
+device = "cpu"
