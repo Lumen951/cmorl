@@ -90,6 +90,44 @@ class FTNVectorQ(VectorQ):
         return values[torch.arange(len(state), device=values.device), action.argmax(-1)]
 
 
+class FixedSlotFTNVectorQ(nn.Module):
+    """FTN network with every schema output slot allocated from initialization.
+
+    Unencountered objectives keep their physical output slots and preference
+    positions, but callers mask them out of sampling, loss and diagnostics.
+    """
+
+    def __init__(self, width: int, objective_ids, embedding_size: int = 8):
+        super().__init__()
+        objective_ids = tuple(objective_ids)
+        if not objective_ids or len(set(objective_ids)) != len(objective_ids):
+            raise ValueError("Fixed objective schema must be nonempty and unique")
+        if any(not isinstance(item, str) or not item for item in objective_ids):
+            raise ValueError("Objective IDs must be nonempty strings")
+        self.objective_ids = objective_ids
+        self.preference_encoder = nn.GRU(2, embedding_size, batch_first=True)
+        self.shared = SharedMLP(2 + embedding_size, width, depth=4)
+        self.heads = nn.ModuleList()
+        reference = self.shared.layers[-1].weight
+        for _ in objective_ids:
+            # Initialize on CPU, matching the existing head expansion convention.
+            head = nn.Linear(reference.shape[0], 2, device="cpu").to(reference)
+            self.heads.append(head)
+
+    def add_objectives(self, objective_ids):
+        raise ValueError("Fixed-slot network allocates all objective heads at initialization")
+
+    def forward(self, state, action, preference):
+        if preference.shape[-1] != len(self.objective_ids):
+            raise ValueError("Preference dimension must match the fixed objective schema")
+        ids = torch.arange(len(self.objective_ids), device=preference.device,
+                           dtype=preference.dtype).expand_as(preference)
+        _, embedding = self.preference_encoder(torch.stack((ids, preference), dim=-1))
+        feature = self.shared(torch.cat((state, embedding[-1]), dim=-1))
+        values = torch.stack([head(feature) for head in self.heads], dim=-1)
+        return values[torch.arange(len(state), device=values.device), action.argmax(-1)]
+
+
 class RewardModel(nn.Module):
     def __init__(self, state_size: int, width: int):
         super().__init__()

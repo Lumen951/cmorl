@@ -19,6 +19,7 @@ cmorl-smoke = "cmorl.smoke:main"
 cmorl-avalanche-probe = "cmorl.avalanche_probe:main"
 cmorl-core3-probe = "cmorl.core3_probe:main"
 cmorl-ftn-data = "cmorl.ftn:main"
+cmorl-age-retention = "cmorl.age_retention_probe:main"
 cmorl-plot = "cmorl.analysis:main"
 
 [build-system]

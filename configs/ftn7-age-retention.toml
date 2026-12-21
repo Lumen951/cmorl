@@ -1,0 +1,27 @@
+# SPEC-022 multi-task FTN history and controlled-age adaptation probe.
+# Frozen development-exploration table after dev-seed calibration (seeds 101,
+# 102; full_reference compared B=2000, 10000, 20000). Exploration uses main.
+# Seeds 1, 2, 3 are exploratory; do not treat them as confirmatory replicates.
+[experiment]
+asset = "runs/assets/core3-ftn-17473bc2-20261203/fruit_data.py"
+output = "runs/ftn7-age-retention-main-u1000-b20000-s1"
+seed = 1
+width = 512
+updates_per_stage = 1000
+adaptation_updates = 20000
+snapshot_cycles = [1, 3, 6]
+batch_size = 32
+replay_capacity = 2048
+learning_rate = 0.0003
+gamma = 0.99
+evaluation_gamma = 1.0
+target_interval = 1
+target_tau = 0.005
+weight_decay = 0.0
+observation_mode = "main"
+eval_interval = 100
+early_steps = [1, 2, 5, 10, 20, 50, 100]
+branches = ["retain", "reset_optimizer"]
+new_objective = "water"
+evaluate_history_stages = true
+device = "cpu"
