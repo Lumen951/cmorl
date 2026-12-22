@@ -8,6 +8,10 @@
 
 面向非专业读者的任务含义与一分钟讲解见[四环境通俗说明](../core3-tasks-explained.md)。本文负责研究设置，通俗说明不替代奖励公式与验收规格。
 
+机器人方向的扩展讨论见[多摩擦适应与 Sim-to-Real](robot-friction-continual-morl.md)：先比较多环境预训练、冻结权重的历史适应和持续梯度学习，再检验 CBP 的长程价值；Avalanche 须进入实际训练调度。该扩展尚未形成已验收配置，不覆盖本文的原 CORE3 参照，也不把模拟 Ant 结果称为实体机器人迁移。
+
+同日研究目标进一步明确：用户更关注帮助后续学习，不要求基线先出现强烈可塑性丧失。当前方法探索按[后续学习收益计划](cmorL-subsequent-learning.md)开展共同快照上的适应与保持比较；本文 20M Ant 路线保留作长期验证，不再是新方法实验的前置。下文有关年龄退化的判据仍用于“缓解可塑性损失”这一特定结论，不限制研究一般后续学习收益。
+
 ## 1. 要得到怎样的证据
 
 要检验的不是“CBP 最终分数高于 CORE3”，而是两项分开的判断：
@@ -134,9 +138,9 @@ Dohare 等的固定摩擦 Ant 也出现长期退化，说明大量目标或外�
 | 网络与更新 | policy／value 各两层 256 ReLU；buffer 2048；10 epochs；minibatch 128；LR 1e-4；gamma .99；GAE .95；clip .2；Adam epsilon 1e-8 | 仅用于 Nature 对照；不能把 PPO 参数直接当作 CORE3 配置 |
 | 其他开关 | 不做输入归一化，做 advantage normalization；不做 value loss clipping／gradient clipping | 近似复现时需登记实际开关，不能默用另一实现的默认值 |
 | Adam 控制 | standard PPO beta=(.9,.999)；tuned PPO 及其他方法 beta=(.99,.99) | CBP 比较必须匹配优化器；调 beta 本身是独立干预 |
-| CBP＋L2 | 本文 RL 方法比较使用 replacement rate 1e-4、weight decay 1e-4 | 是开发候选起点，非已验证的 CORE3 最佳值；L2 与 CBP 分开比较 |
+| CBP＋L2 | Methods 第 13 页明确列 replacement rate 1e-4、maturity 1e4、weight decay 1e-4；第 8 页给出所有实验效用 decay=.99 | 是来源参照，非已验证的 CORE3 最佳值；L2 与 CBP 分开比较 |
 
-按 Table 5，2048 条采样数据会经历 10×(2048/128)=160 个 minibatch 更新／网络。因此 Nature 的「环境步」与本项目的梯度更新次数不可互换；任务、样本复用和实际更新量须同时记录。CBP 每次检查的时机与局部 Adam 清理方式仍需对照上游实现，Table 5 不提供成熟期数值，本计划不臆填。
+按 Table 5，2048 条采样数据会经历 10×(2048/128)=160 个 minibatch 更新／网络。因此 Nature 的「环境步」与本项目的梯度更新次数不可互换；任务、样本复用和实际更新量须同时记录。Table 5 未列成熟期，但 Methods 第 13 页明确为 10,000，不能将表格缺项当成全文缺项。CBP 的逐网作用范围、检查时机和局部 Adam 清理方式仍需对照作者固定实现，不从“policy／value 使用独立网络”推断到底刷新哪一个。
 
 原文明确说固定环境中的退化可能同时包含遗忘和可塑性损失；其区分依据包括忘掉已经学会的策略，以及不能再次学会好策略。因此，当前回报曲线和共同重学习测试必须一起提供。
 

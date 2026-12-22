@@ -20,6 +20,16 @@ Continual Backpropagation 在常规反向传播之外，持续替换少量成熟
 
 本项目目前实现的是 CBP-style 简化版本，尚不能声称完整复现原文所有效用变体。回收时 Adam moments、参数级 step 与 target 的处理也需要作为独立实现约定核验，不能从论文算法描述中自行补全后称为原版。
 
+## 2026-12-22：原文中的记忆、成熟期与 RL 数值
+
+本轮回到本地正式 PDF 第 8、13、26 页核对。第 8 页 Methods「Specifics of continual backpropagation」明确说效用的 running-average decay 在所有实验为 **η=0.99**；成熟资格是 `age > m`。论文没有另外命名一个 CBP `memory_length` 参数，不能把 EMA 与 replay、Adam 统计混为一项。
+
+第 13 页 Methods「Details and further analysis in reinforcement learning」原句列出 PPO＋CBP＋L2 的 **weight decay=1e-4、replacement rate=1e-4、maturity threshold=1e4**。同页说明 standard Adam 为 beta=(0.9,0.999)，tuned Adam 为 (0.99,0.99)，除 standard PPO 外的方法使用 tuned 参数。因此成熟期 10,000 是原文已给出的 RL 数值，不是需要从监督实验猜出的参数；第 26 页 Table 5 本身没有列它，不能据此说全文未提供。
+
+上述 Methods 还说明 policy 和 value 是分开的 2×256 网络，但本轮所读段落没有明确逐网列出 CBP 的操作范围。不能据这些文字认定 critic-only 或 actor＋critic 已是论文的已核验实现范围，仍需固定作者代码核查。Table 5 的 Adam epsilon 经页面图像复核为 **1e-8**。
+
+原文数值应作为 Hopper 的来源参照，而不是直接等同于 CORE3／TD3 的最优配置。PPO 与 TD3 的更新时钟不同，目标网络和局部 Adam 切片也需项目约定。SPEC-025 中 C2 的成熟期 10,000 必须保留为开发参照；C0 的 1,000 是项目工程起点，年龄校正也是项目声明的选择，不据参数相近声称完整 Nature 复现。
+
 ## 与旧目标保持的关系
 
 维持新任务学习能力不等于保证旧目标不遗忘。CIFAR-100 设置仍使用已引入的所有类别数据，而 ImageNet 主要评价当前任务；它们不直接覆盖 CORE3 中旧标签消失和当前状态访问受限的条件。
@@ -28,7 +38,7 @@ Continual Backpropagation 在常规反向传播之外，持续替换少量成熟
 
 ## 对本项目的用途
 
-先按 [研究计划](../blue-print/目标切换与可塑性研究计划.md) 确认目标切换时的学习能力下降，再分别测试早期持续替换与退化后启用。前者测预防，后者测恢复，启用时点不能根据最终测试曲线挑选。
+早期 [研究计划](../blue-print/目标切换与可塑性研究计划.md) 先查目标切换时的学习困难；当前 [Hopper 规格](../../specs/025-hopper-continual-learning-pilot.md) 改为直接检验后续学习与旧能力保持，不要求先观察到年龄退化。历史开始持续替换测维护／预防，共同快照后启用测后续干预；只有起点已确认退化时才称恢复，启用时点不能根据最终测试曲线挑选。
 
 当前 pilot 的替换较频繁，因此应研究替换率与成熟期，并给各方法相同调参预算。随后用替换数量和时机接近的控制，检查历史偏好保护是否改善新目标、旧目标与折中的共同表现；Nature 的 RL 结果还需注意权重正则和 optimizer 设置的共同条件。
 
