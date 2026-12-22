@@ -2,6 +2,12 @@
 
 以中文记录文献分析、候选机制、反证条件与未定案设计；构想成熟后才转成开发规格。
 
+- [SPEC-025：Hopper 开发与试验关卡](../specs/025-hopper-continual-learning-pilot.md)：配置与验收、10k／100k 测试、CBP actor／critic 范围和效用记忆／成熟期校准、3.5M 方法批次及后续长程；校准预算单列，尚未启动。
+- [Sutton：机器人幼儿园演讲阅读卡](papers/sutton-robot-kindergarten.md)：官方演讲摘要的释义、长期经验学习的机器人问题与本项目边界，尚非完整论文综述。
+- [OpenAI Voyager 与 GPT 的持续学习证据核对](papers/openai-voyager-continual-learning.md)：2026-12-22 型号与开放范围快照、机器人反馈示例，以及持久执行、记忆、搜索和参数可塑性的区别。
+- [机器人后续学习的基准选择与本地预算](blue-print/robotics-forward-transfer-benchmark.md)：Sutton 机器人幼儿园的研究定位；CORE3 MO-Hopper 主实验、Continual World 外部检验、Ant 长期验证，以及 M5 组件测速和有条件耗时估计。
+- [CMORL 后续学习收益：不以强退化为前提](blue-print/cmorL-subsequent-learning.md)：近期直接／相关研究的区分；Hopper 共同快照适应候选、Ant 摩擦验证，以及起点迁移、学习效率和旧能力的分开测量。
+- [多摩擦适应、持续多目标学习与 Sim-to-Real](blue-print/robot-friction-continual-morl.md)：对照 RMA、行为调节、四足持续学习及摩擦建模研究；区分鲁棒预训练、历史推断和权重更新，规划 Avalanche 训练调度与分阶段实验。
 - [用直观例子理解 CORE3 的四个环境](core3-tasks-explained.md)：面向非专业读者，解释 Ant、Hopper、Grid、FTN 的动作、目标和切换；附可直接转述的一分钟版本，并区分遗忘与可塑性下降。
 - [CORE3 四环境中的长期可塑性](blue-print/core3-long-horizon-plasticity.md)：当前研究优先级见第 11 节；MO-Ant 五目标、20M 环境步、固定／变化摩擦配对和 CORE3＋CBP 比较，先验收再冻结。尚未启动。
 - [CORE3 四环境对照](blue-print/core3-four-benchmark-comparison.md)：原论文 Figure 2／3 与 FTN 逐任务曲线的区别、环境验收和公平比较；原 Grid→Hopper→Ant 次序保留为历史计划，当前 Ant 不以 Grid 为前置。

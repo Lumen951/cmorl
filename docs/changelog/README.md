@@ -2,6 +2,13 @@
 
 记录实际完成内容、验证与限制；研究假设不是实验结果。
 
+- [2026-12-22：MO-Hopper 包装（D0）与实时查看基础设施](2026-12-22-hopper-wrapper-viewer.md)
+- [2026-12-22：Hopper CBP 位置、效用记忆与成熟期校准计划](2026-12-22-hopper-cbp-calibration-plan.md)
+- [2026-12-22：SPEC-025 Hopper 持续学习配置与初步测试计划](2026-12-22-hopper-pilot-plan.md)
+- [2026-12-22：Sutton 演讲、OpenAI Voyager 与 Hopper 开发讨论](2026-12-22-sutton-voyager-hopper-plan.md)
+- [2026-12-21：机器人前向迁移 benchmark、Sutton 愿景与 M5 本地预算](2026-12-21-robotics-benchmark-budget.md)
+- [2026-12-21：后续学习收益与强可塑性退化分开研究](2026-12-21-subsequent-learning-plan.md)
+- [2026-12-21：多摩擦四足控制、Sim-to-Real 与 Avalanche 训练规划](2026-12-21-robot-friction-continual-morl.md)
 - [2026-12-21：CORE3 任务通俗说明与当前计划入口同步](2026-12-21-core3-task-explanation.md)
 - [2026-12-21：CORE3 四环境长期可塑性研究优先级](2026-12-21-core3-long-horizon-plan.md)
 - [2026-12-21：SPEC-024 CMORL 非平稳奖励压力实验草案](2026-12-21-cmorL-plasticity-stress-plan.md)

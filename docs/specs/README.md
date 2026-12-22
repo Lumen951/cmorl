@@ -25,6 +25,7 @@
 | [SPEC-022：多任务历史与 FTN 持续序列修订](022-multitask-ftn-age-patch.md) | 已实现并完成开发校准与三种子探索；CBP、minerals 与 B 线未启动 | 四旧目标循环、同相位年龄取样、water 主测试、全部旧任务与组合评价；后续 FTN 自然日程 |
 | [SPEC-023：延长多任务历史年龄轴与年龄信号诊断（草案）](023-age-axis-extension-diagnosis.md) | 种子 101／102 的 24 循环扫描及 seed 101 的 120 循环历史与年龄适应完成；确认批次未完成 | 固定任务流的年龄轴与适应预算诊断；不可代替新增奖励任务的非平稳压力实验 |
 | [SPEC-024：CMORL 非平稳奖励序列与可塑性压力实验（草案）](024-cmorl-nonstationary-plasticity-stress.md) | 研究规格草案；未实现、未启动正式实验 | 静止重复、奖励版本变化、目标扩张、旧任务保持与 CBP 恢复／预防验证 |
+| [SPEC-025：Hopper 多目标持续学习的开发与试验关卡](025-hopper-continual-learning-pilot.md) | 开发规格草案；未实现连续控制训练器、未启动训练 | 包装、Avalanche 在线生命周期、10k 链路检查、从头可学性、CBP actor／critic 范围及 EMA／成熟期校准、3.5M 方法批次与后续长程；校准成本单列，配置和耗时均待实测 |
 
 SPEC-017 留给已准备的 Avalanche patch。
 
