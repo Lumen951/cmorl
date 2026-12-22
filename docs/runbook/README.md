@@ -38,6 +38,10 @@ uv run --locked python scripts/check_docs.py
 
 旧 `--output` 仍额外写 JSON，但完整轨迹也会进入新 run 目录；不指定输出路径也会记录。直接 Python 调用 `run(config)` 保持内存返回，调用方需显式传记录器才落盘。checkpoint 可重建后续更新，当前无自动恢复 CLI。
 
+## MuJoCo Hopper 预览与实时查看
+
+[mo_hopper.py](../../src/cmorl/mo_hopper.py) 是 MO-Hopper 的现代 MuJoCo 包装（SPEC-025 D0）。静态渲染：`uv run --locked python scripts/mujoco_preview.py --task hopper --mode render --output runs/mujoco-preview-20261221/hopper.gif`。训练期间用 `.venv/bin/mjpython scripts/hopper_live_viewer.py --run-dir <run>` 查看：它每秒检查 `<run>/live/actor.pt` 并加载最新 actor，没有 checkpoint 时播放脚本正弦动作；macOS 必须用 mjpython 启动被动查看器。Hopper 训练把标量写入 `<run>/tensorboard` 后，TensorBoard 同一命令即可看到曲线。
+
 ## FTN 训练前后的可塑性
 
 [阶段测量协议](../specs/011-ftn-boundary-plasticity.md) 在训练前和各阶段末各测一次。开发配置使用 4 层、每层 64 个单元。每个进程用一个 Torch 线程，因此可按实测吞吐量并行分配不同 seed。下列命令在项目根目录运行，示例输出目录必须尚未存在。
