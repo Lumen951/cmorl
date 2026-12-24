@@ -25,9 +25,11 @@ McClelland、McNaughton 和 O'Reilly 在 1995 年提出，海马快速学习新�
 
 ### 2. 成体海马神经发生：最像"刷新"的机制
 
-Akers 等人 2014 年发表于 Science 的实验显示，成年小鼠学习后增加神经发生会促进遗忘；在婴儿期抑制神经发生则减少遗忘。Gao 等人 2018 年进一步发现，增加神经发生优先影响近期记忆，对远期记忆影响较小。另一条线索是模式分离：新生神经元帮助区分相似输入，提高记忆分辨率（见"pattern separation 与 neurogenesis 悖论"的综述）。因此，神经发生带来的既不是单纯变好，也不是单纯变坏，它同时提高分辨相似经验的能力，并削弱旧记忆的保持。
+Akers 等人 2014 年发表于 Science 的实验显示，成年小鼠学习后增加神经发生（奔跑、美金刚、氟西汀或删除 p53）会促进遗忘；用更昔洛韦或替莫唑胺抑制幼鼠神经发生则减少遗忘；出生后神经发生较少的早成性豚鼠与八齿鼠没有婴儿期遗忘，人为提高它们的神经发生又会诱发遗忘。完整结果与限制见 [Akers 2014 阅读卡](../papers/neuroscience/akers2014-hippocampal-neurogenesis.md)。Gao 等人 2018 年进一步发现，增加神经发生优先影响近期记忆，对远期记忆影响较小。另一条线索是模式分离：新生神经元帮助区分相似输入，提高记忆分辨率（见"pattern separation 与 neurogenesis 悖论"的综述）。因此，神经发生带来的既不是单纯变好，也不是单纯变坏，它同时提高分辨相似经验的能力，并削弱旧记忆的保持。2016 年 Nature Communications 的工作还显示，这种遗忘可以减少新旧记忆之间的前摄干扰，使新且冲突的信息更容易编码。
 
 这和 CBP 的关系值得仔细说。CBP 选择低贡献单元，重置参数与状态，希望网络保留学习能力；神经发生则是往回路里加入新细胞，并让旧回路重排，代价是旧记忆更容易丢。二者都在做"替换一部分结构"，但生物系统有几项 CBP 没有的特点：新生神经元要经过数周的成熟期才真正参与计算；它们集中在一个专门区域（齿状回），而不是随机散布在所有隐藏层；替换是持续小流量的，不是一次性大批量。这些差异提示我们可以检查 CBP 的成熟期与替换节奏，而不是把"回收"当成已找到的生物学对应物。
+
+这篇论文给 Hopper 实验带来三点具体检查。第一，如果 1.5M 历史后期出现可塑性下降，CBP 分支要同时报告新目标学习与旧目标保持；新目标变好而旧目标退化是可能的权衡，不能只报一边。第二，历史阶段内持续回收与只在共同快照后启用回收要分开，因为前者更像旧目标刚学会就不断重塑回路，后者才对应"出现可塑性损失后用替换恢复学习能力"。第三，旧目标保持要按目标最后出现的阶段远近分别统计，并记录实际替换剂量与成熟期；高替换率（如 C5）若伤害旧能力，属于需要报告的结果，而不是调参时要避开的异常。
 
 ### 3. 树突棘与突触周转：结构在变，记忆也能稳住
 
@@ -100,8 +102,11 @@ Turrigiano 等人的工作表明，神经元通过突触缩放把整体兴奋性
 
 - McClelland, McNaughton, O'Reilly (1995), Why there are complementary learning systems in the hippocampus and neocortex, *Psychological Review*（[PubMed](https://pubmed.ncbi.nlm.nih.gov/7624455/)）
 - Wilson, McNaughton (1994), Reactivation of hippocampal ensemble memories during sleep, *Science*
-- Akers et al. (2014), Hippocampal neurogenesis regulates forgetting during adulthood and infancy, *Science*（[PubMed](https://pubmed.ncbi.nlm.nih.gov/24812394/)）
+- Akers et al. (2014), Hippocampal neurogenesis regulates forgetting during adulthood and infancy, *Science*（[PubMed](https://pubmed.ncbi.nlm.nih.gov/24812394/)）；详细阅读卡见 [Akers 2014](../papers/neuroscience/akers2014-hippocampal-neurogenesis.md)
 - Gao et al. (2018), Elevation of hippocampal neurogenesis induces a temporally graded pattern of forgetting of contextual fear memories, *J Neurosci*（[PubMed](https://pubmed.ncbi.nlm.nih.gov/29453206/)）
+- Epp et al. (2016), Neurogenesis-mediated forgetting minimizes proactive interference, *Nature Communications*（[DOI](https://doi.org/10.1038/ncomms10838)）
+- Tran et al. (2022), Adult neurogenesis acts as a neural regularizer, *PNAS*（[DOI](https://doi.org/10.1073/pnas.2206704119)）
+- Gurbuz et al. (2024), NICE: Neurogenesis Inspired Contextual Encoding for Replay-free Class Incremental Learning, *CVPR*（[DOI](https://doi.org/10.1109/cvpr52733.2024.02233)）；NISPA, *ICML* 2022（[arXiv](https://arxiv.org/abs/2206.09117)）
 - Attardo et al. (2015), Impermanence of dendritic spines in live adult CA1 hippocampus, *Nature*（[Nature](https://www.nature.com/articles/nature14467)）
 - Hotspots of dendritic spine turnover facilitate clustered spine addition and learning and memory (2018), *Nature Communications*（[PMC](https://pmc.ncbi.nlm.nih.gov/articles/PMC5789055/)）
 - Stable memory and computation in randomly rewiring neural networks (2019)（[PMC](https://pmc.ncbi.nlm.nih.gov/articles/PMC6689785/)）
