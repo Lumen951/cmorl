@@ -1,6 +1,6 @@
 # 可塑性与目标切换：论文阅读入口
 
-更新：2026-12-22。本目录记录中文阅读卡。下列八篇核心论文的原文 PDF 保存在本地 `docs/vendor/papers/`；新增演讲与产品发布材料另列，未取得全文或本地缓存时显式说明。阅读卡与来源记录由 Git 管理，论文全文缓存被忽略；原文没有改写或作为项目代码执行。
+更新：2026-12-23。本目录记录中文阅读卡。下列十篇核心论文的原文 PDF 保存在本地 `docs/vendor/papers/`；新增演讲与产品发布材料另列，未取得全文或本地缓存时显式说明。阅读卡与来源记录由 Git 管理，论文全文缓存被忽略；原文没有改写或作为项目代码执行。
 
 这些材料服务于 [下一阶段研究计划](../blue-print/目标切换与可塑性研究计划.md)：先确认目标切换时是否出现学习能力下降，再检验 CBP/ReDo，最后研究历史偏好保护。各卡将论文发现与本项目的假设分开；定向阅读和摘要核查不等于系统性文献综述，也不保证方法新颖性。
 
@@ -16,6 +16,16 @@
 | 6 | [Disentangling：多种原因与强基线](disentangling.md) | 设计归一化、权重控制等比较 | [arXiv v1 PDF](https://arxiv.org/pdf/2402.18762v1) |
 | 7 | [C-CHAIN：减少 churn](churn.md) | 检查 batch 更新对其他输出的影响 | [PMLR 官方镜像 PDF](https://raw.githubusercontent.com/mlresearch/v267/main/assets/tang25g/tang25g.pdf) |
 | 8 | [Neuroplastic Expansion](expansion.md) | 对照增长、回收和复习的已有联合方法 | [arXiv v3 PDF](https://arxiv.org/pdf/2410.07994v3) |
+| 9 | [EWC：固定容量下的权重保护](ewc.md) | 了解权重保护方法与容量限制 | [arXiv v2 PDF](https://arxiv.org/pdf/1612.00796v2) |
+| 10 | [生长与弹性网络](growing-elastic-networks.md) | 了解在线持续学习中的增长、剪枝与休眠比例 | [arXiv v1 PDF](https://arxiv.org/pdf/2608.01475v1) |
+
+## 神经科学机制参考
+
+| 阅读卡 | 用途 | 证据范围 |
+| --- | --- | --- |
+| [Akers 等 2014：海马神经发生调控遗忘](neuroscience/akers2014-hippocampal-neurogenesis.md) | 理解替换神经元与旧记忆保持之间的权衡，以及时机、剂量和目标新旧程度 | 用户提供的剪藏与中文翻译；未缓存 PDF，未复现动物实验，附 NICE／NISPA／PNAS 2022 等会议与计算工作线索 |
+
+这些材料不计入上面的十篇核心论文；它们用于提出 Hopper 实验假设，不直接证明任何回收算法有效。
 
 ## 补充演讲与发布材料
 
@@ -24,7 +34,7 @@
 | [Sutton：机器人幼儿园](sutton-robot-kindergarten.md) | 从自身经验在线学习的研究动机与系统要求 | 官方 keynote 摘要可检索片段；未取得同名完整论文／逐字稿 |
 | [OpenAI Voyager 与 GPT 的持续学习证据](openai-voyager-continual-learning.md) | 记录 2026-12-22 型号、机器人反馈示例及与参数可塑性的区别 | 官方发布与 release notes 可检索片段；全文抓取和浏览器访问受限，无模型实测 |
 
-这些材料不计入上面的八篇离线论文，也不据产品演示声称长期持续学习已解决。[Hopper 下一步开发讨论](../blue-print/cmorL-subsequent-learning.md)第 8 节将它们对应到共同历史、分叉与评价。
+这些材料不计入上面的十篇离线论文，也不据产品演示声称长期持续学习已解决。[Hopper 下一步开发讨论](../blue-print/cmorL-subsequent-learning.md)第 8 节将它们对应到共同历史、分叉与评价。
 
 ## 离线查看
 
@@ -40,6 +50,8 @@
 | Disentangling | `docs/vendor/papers/lyle2024-disentangling/paper.pdf` |
 | C-CHAIN | `docs/vendor/papers/tang2025-churn/paper.pdf` |
 | Neuroplastic Expansion | `docs/vendor/papers/liu2025-expansion/paper.pdf` |
+| EWC | `docs/vendor/papers/kirkpatrick2017-ewc/paper.pdf` |
+| 生长与弹性网络 | `docs/vendor/papers/kong2026-growing/paper.pdf` |
 
 ## 阅读卡约定
 

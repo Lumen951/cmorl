@@ -2,6 +2,13 @@
 
 记录实际完成内容、验证与限制；研究假设不是实验结果。
 
+- [2026-12-24：神经科学启发补记与 Hopper 保持指标设计](2026-12-24-neurogenesis-inspiration.md)
+- [2026-12-24：Hopper 1.5M 多阶段历史启动与 EWC 质疑补记](2026-12-24-hopper-d3-history.md)
+- [2026-12-23：补入 EWC 与生长网络论文](2026-12-23-paper-caching-ewc-growing.md)
+- [2026-12-23：Hopper 稳定性对照的图件与可塑性损失判断](2026-12-23-hopper-plasticity-figures.md)
+- [2026-12-22：Hopper D2 训练稳定性对照（第一轮结果与第二轮启动）](2026-12-22-hopper-d2-stability-controls.md)
+- [2026-12-22：Hopper D2 jump／energy 未学会的诊断与 500k 延长曲线](2026-12-22-hopper-d2-jump-diagnosis.md)
+- [2026-12-22：MO-Hopper 连续控制训练器与 D1／D2 开发运行](2026-12-22-hopper-continuous-trainer.md)
 - [2026-12-22：MO-Hopper 包装（D0）与实时查看基础设施](2026-12-22-hopper-wrapper-viewer.md)
 - [2026-12-22：Hopper CBP 位置、效用记忆与成熟期校准计划](2026-12-22-hopper-cbp-calibration-plan.md)
 - [2026-12-22：SPEC-025 Hopper 持续学习配置与初步测试计划](2026-12-22-hopper-pilot-plan.md)

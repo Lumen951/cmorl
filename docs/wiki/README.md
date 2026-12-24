@@ -12,7 +12,9 @@
 - [CORE3 四环境中的长期可塑性](blue-print/core3-long-horizon-plasticity.md)：当前研究优先级见第 11 节；MO-Ant 五目标、20M 环境步、固定／变化摩擦配对和 CORE3＋CBP 比较，先验收再冻结。尚未启动。
 - [CORE3 四环境对照](blue-print/core3-four-benchmark-comparison.md)：原论文 Figure 2／3 与 FTN 逐任务曲线的区别、环境验收和公平比较；原 Grid→Hopper→Ant 次序保留为历史计划，当前 Ant 不以 Grid 为前置。
 - [脑怎样兼顾稳定性与可塑性](blue-print/brain-inspired-plasticity-and-goals.md)：神经发生、突触周转、稳态可塑性与神经调质的文献线索；目标抽象与灵活切换目标的构想、实现方向和待检验零假设。
-- [相关论文与中文阅读卡](papers/README.md)：8 篇原文的阅读顺序、离线 PDF 路径、版本来源，以及可塑性与目标切换的研究边界。
+- [相关论文与中文阅读卡](papers/README.md)：10 篇原文的阅读顺序、离线 PDF 路径、版本来源，以及可塑性与目标切换的研究边界。
+- [Akers 2014：海马神经发生调控遗忘](papers/neuroscience/akers2014-hippocampal-neurogenesis.md)：成体神经发生促遗忘、婴儿期抑制神经发生减轻遗忘的动物实验，以及 NICE／NISPA／PNAS 2022 等相邻计算工作。
+- [海马神经发生对 Hopper 可塑性实验的启发](blue-print/neurogenesis-inspiration-hopping.md)：把「替换恢复学习能力与旧目标保持可能此消彼长」转成 Hopper 的全目标评价、回收时机、剂量、目标新旧程度与冲突检查。
 - [预测增量、输出头与 Adam 状态](blue-print/ftn-residual-fitting.md)：解释头部与 Adam 对照；新增早晚网络收益持续时间不同的四个假设、候选二阶矩调整及文献边界。
 - [回收机制拆分与环境选择](blue-print/recycling-mechanisms-and-environments.md)：逐索引审计、CBP／ReDo／优化器论文核对，以及 Resource Gathering、Minecart 与 Avalanche 的接口边界。
 - [多任务历史与 FTN 持续序列修订](../specs/022-multitask-ftn-age-patch.md)：2026-12-20 确认的当前开发计划；已完成实现、开发种子校准与三训练种子探索批次，四旧目标循环后控制年龄与未见目标，再做自然日程。
