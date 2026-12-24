@@ -1,0 +1,37 @@
+# SPEC-025 D2 extension: jump + energy from scratch for the full CORE3 stage budget
+# of 500k environment steps (2026-12-22).  Same candidate configuration as the
+# 100k probe; deterministic evaluation every 20k steps.
+# Purpose: from-scratch single-stage learnability and real throughput before any
+# long history or CBP branch.  Warmup is the SPEC-025 10k-step candidate, so the
+# first 10k steps are random exploration and the remaining 490k perform updates.
+# Numbers are the SPEC-025 section 8.1 candidates, not a frozen CORE3 config.
+[run]
+output = "runs/hopper-d2-jump-energy-500k-s101"
+seed = 101
+steps = 500000
+stage = "energy_jump"
+log_every = 5000
+live_every = 5000
+torch_threads = 4
+eval_every = 20000
+eval_episodes = 5
+
+[trainer]
+warmup_steps = 10000
+hidden_dim = 256
+layers = 2
+batch_size = 256
+replay_capacity = 100000
+actor_lr = 0.0003
+critic_lr = 0.0003
+reward_lr = 0.0001
+gamma = 0.99
+tau = 0.005
+policy_noise = 0.2
+noise_clip = 0.5
+exploration_noise = 0.1
+actor_delay = 2
+reward_batch_size = 256
+reward_state_loss_weight = 1.0
+freeze_reward_encoder_after_first_stage = true
+device = "cpu"

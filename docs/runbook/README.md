@@ -42,6 +42,10 @@ uv run --locked python scripts/check_docs.py
 
 [mo_hopper.py](../../src/cmorl/mo_hopper.py) 是 MO-Hopper 的现代 MuJoCo 包装（SPEC-025 D0）。静态渲染：`uv run --locked python scripts/mujoco_preview.py --task hopper --mode render --output runs/mujoco-preview-20261221/hopper.gif`。训练期间用 `.venv/bin/mjpython scripts/hopper_live_viewer.py --run-dir <run>` 查看：它每秒检查 `<run>/live/actor.pt` 并加载最新 actor，没有 checkpoint 时播放脚本正弦动作；macOS 必须用 mjpython 启动被动查看器。Hopper 训练把标量写入 `<run>/tensorboard` 后，TensorBoard 同一命令即可看到曲线。
 
+连续控制训练器入口是 `uv run --locked python scripts/hopper_train.py --config configs/hopper-d1-link.toml`（开发链路检查）或 `configs/hopper-d2-learn-forward-energy.toml`／`configs/hopper-d2-learn-jump-energy.toml`（各 100k 步可学性探索）。运行目录不能已存在；脚本写入 `tensorboard/`、`train/scalars.csv`、`evaluation/scalars.csv`、`live/actor.pt`、`snapshots/` 与 `summary.json`。`--eval-every` 与 `--eval-episodes` 控制确定性贪心评价，训练过程中查看窗口仍是 `.venv/bin/mjpython scripts/hopper_live_viewer.py --run-dir <run>`。
+
+多阶段历史在 `[run]` 写 `stages = ["forward_energy", "energy_low", "low_forward"]` 与 `stage_steps = 500000`（例如 `configs/hopper-d3-history-s101.toml`）。每阶段结束调用 `save_snapshot`，保存在线网络、目标网络、三个优化器、奖励模型、随机数状态与环境重置随机数；`snapshots/final.pt` 是最后一个阶段的快照。后续分支用单阶段配置加 `restore_snapshot = ".../final.pt"`，新阶段索引在快照阶段之后递增；`set_stage` 仍会清空 replay，并在阶段切换时重置环境开始新 episode。恢复要求 `[trainer]` 配置与快照完全一致，否则报错。
+
 ## FTN 训练前后的可塑性
 
 [阶段测量协议](../specs/011-ftn-boundary-plasticity.md) 在训练前和各阶段末各测一次。开发配置使用 4 层、每层 64 个单元。每个进程用一个 Torch 线程，因此可按实测吞吐量并行分配不同 seed。下列命令在项目根目录运行，示例输出目录必须尚未存在。

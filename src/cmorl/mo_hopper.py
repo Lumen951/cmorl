@@ -13,6 +13,7 @@ of the repository source.
 
 from __future__ import annotations
 
+import copy
 from pathlib import Path
 from typing import Sequence
 
@@ -176,6 +177,14 @@ class MOHopperEnv:
             [self.data.qpos[1:], np.clip(self.data.qvel, -10.0, 10.0)]
         )
         return obs.astype(np.float32)
+
+    def get_rng_state(self) -> dict:
+        """Return a copy of the reset RNG state for snapshot save/restore."""
+        return copy.deepcopy(self._rng.bit_generator.state)
+
+    def set_rng_state(self, state: dict) -> None:
+        """Restore a reset RNG state previously returned by ``get_rng_state``."""
+        self._rng.bit_generator.state = copy.deepcopy(state)
 
     def close(self) -> None:
         return None

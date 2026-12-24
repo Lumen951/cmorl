@@ -50,6 +50,18 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--run-dir", type=Path, default=None, help="output directory (new)")
     parser.add_argument("--steps", type=int, default=None, help="total environment steps to run")
     parser.add_argument("--stage", default=None, help="stage name (forward_energy) or two objective indices")
+    parser.add_argument(
+        "--stages",
+        default=None,
+        help="comma-separated stage names for a multi-stage history; --stage-steps sets steps per stage",
+    )
+    parser.add_argument("--stage-steps", type=int, default=None, help="steps per stage when --stages is used")
+    parser.add_argument(
+        "--restore-snapshot",
+        type=Path,
+        default=None,
+        help="start from a snapshot saved by this script instead of fresh weights",
+    )
     parser.add_argument("--seed", type=int, default=None)
     parser.add_argument("--warmup-steps", type=int, default=None)
     parser.add_argument("--batch-size", type=int, default=None)
@@ -68,6 +80,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--reward-batch-size", type=int, default=None)
     parser.add_argument("--log-every", type=int, default=None)
     parser.add_argument("--live-every", type=int, default=None)
+    parser.add_argument("--eval-every", type=int, default=None)
+    parser.add_argument("--eval-episodes", type=int, default=None)
     parser.add_argument("--torch-threads", type=int, default=None)
     parser.add_argument("--no-tensorboard", action="store_true")
     return parser.parse_args()
@@ -104,9 +118,14 @@ def main() -> None:
     seed = int(pick("seed", args.seed, 101))
     steps = int(pick("steps", args.steps, 10_000))
     stage_name = str(pick("stage", args.stage, "forward_energy"))
-    visible = resolve_stage(stage_name)
+    stages_option = pick("stages", args.stages, None)
+    stage_steps_option = pick("stage_steps", args.stage_steps, None)
+    restore_snapshot = pick("restore_snapshot", args.restore_snapshot, None)
+    snapshot_dir_name = str(pick("snapshot_dir", None, "snapshots"))
     log_every = int(pick("log_every", args.log_every, 1000))
     live_every = int(pick("live_every", args.live_every, 1000))
+    eval_every = int(pick("eval_every", args.eval_every, 10_000))
+    eval_episodes = int(pick("eval_episodes", args.eval_episodes, 3))
     torch_threads = int(pick("torch_threads", args.torch_threads, 4))
     output = pick("output", args.run_dir, None)
     if output is None:
@@ -123,24 +142,65 @@ def main() -> None:
     torch.set_num_threads(torch_threads)
     torch.set_num_interop_threads(1)
 
+    if stages_option:
+        if restore_snapshot is not None:
+            raise SystemExit("--restore-snapshot cannot be combined with a multi-stage plan")
+        if isinstance(stages_option, str):
+            stage_names = [part.strip() for part in stages_option.split(",") if part.strip()]
+        else:
+            stage_names = [str(item) for item in stages_option]
+        if not stage_names:
+            raise SystemExit("stages list is empty")
+        stage_steps = int(stage_steps_option if stage_steps_option is not None else steps)
+        stage_specs = [(name, resolve_stage(name), stage_steps) for name in stage_names]
+    else:
+        stage_specs = [(stage_name, resolve_stage(stage_name), steps)]
+
+    if restore_snapshot is not None:
+        snapshot_path = Path(restore_snapshot)
+        try:
+            trainer = HopperTrainer.from_snapshot(snapshot_path, config)
+        except ValueError as error:
+            raise SystemExit(f"cannot restore snapshot {snapshot_path}: {error}") from error
+        base_stage_index = trainer.stage_index + 1
+        start_steps = trainer.stats.env_steps
+    else:
+        trainer = HopperTrainer(config)
+        base_stage_index = 0
+        start_steps = 0
+
+    planned_steps = sum(item[2] for item in stage_specs)
     resolved = {
         "environment": "mo-hopper",
         "seed": config.seed,
         "device": config.device,
         "recycling": {"method": "none"},
-        "recording": {"checkpoints": False, "detailed_evaluation": False, "weight_histograms": False},
+        "recording": {"checkpoints": True, "detailed_evaluation": False, "weight_histograms": False},
         "diagnostics": {"enabled": False, "avalanche": False},
         "hopper": {
-            "stage": list(visible),
-            "stage_objectives": [OBJECTIVES[index] for index in visible],
-            "steps": steps,
+            "stage": list(stage_specs[0][1]),
+            "stage_objectives": [OBJECTIVES[index] for index in stage_specs[0][1]],
+            "steps": planned_steps,
+            "start_steps": start_steps,
+            "stages": [
+                {
+                    "stage_index": base_stage_index + offset,
+                    "name": name,
+                    "objectives": list(visible_stage),
+                    "objective_names": [OBJECTIVES[index] for index in visible_stage],
+                    "steps": stage_steps_item,
+                }
+                for offset, (name, visible_stage, stage_steps_item) in enumerate(stage_specs)
+            ],
             "trainer": config.to_dict(),
             "torch_threads": torch_threads,
+            "snapshot_dir": snapshot_dir_name,
+            "restored_snapshot": str(restore_snapshot) if restore_snapshot is not None else "",
         },
     }
 
-    preference = preference_vector(visible)
-    trainer = HopperTrainer(config)
+    final_name, final_visible, _ = stage_specs[-1]
+    preference = preference_vector(final_visible)
     started = time.monotonic()
 
     with RunTracker(
@@ -152,18 +212,32 @@ def main() -> None:
         config_source=str(args.config) if args.config is not None else None,
     ) as tracker:
         tracker.set_context(
-            stage_index=0,
-            stage=stage_name,
+            stage_index=base_stage_index,
+            stage=stage_specs[0][0],
             stage_step=0,
-            environment_step=0,
+            environment_step=start_steps,
             update=0,
         )
 
+        last_evaluation: dict = {}
+        current = {
+            "stage_index": base_stage_index,
+            "stage_name": stage_specs[0][0],
+            "visible": stage_specs[0][1],
+            "preference": preference_vector(stage_specs[0][1]),
+            "stage_start": start_steps,
+            "stage_target": start_steps + stage_specs[0][2],
+        }
+
         def on_log(trainer: HopperTrainer, values: dict) -> None:
+            visible = current["visible"]
+            preference = current["preference"]
             tracker.set_context(
+                stage_index=current["stage_index"],
+                stage=current["stage_name"],
                 environment_step=values["env_steps"],
                 update=values["critic_updates"],
-                stage_step=values["env_steps"],
+                stage_step=values["env_steps"] - current["stage_start"],
             )
             def finite(value):
                 value = float(value)
@@ -173,6 +247,8 @@ def main() -> None:
                 "loss/critic": finite(values["critic_loss"]),
                 "loss/actor": finite(values["actor_loss"]),
                 "loss/reward": finite(values["reward_loss"]),
+                "q/critic_abs_mean": finite(values["critic_q_abs"]),
+                "q/actor_weighted": finite(values["actor_q"]),
                 "updates/critic": values["critic_updates"],
                 "updates/actor": values["actor_updates"],
                 "updates/reward": values["reward_updates"],
@@ -183,6 +259,28 @@ def main() -> None:
             for index in visible:
                 scalars[f"return/{OBJECTIVES[index]}"] = float(episode_return[index])
             tracker.scalars("train", scalars, force_tensorboard=True)
+            evaluation_due = (
+                values["env_steps"] % eval_every < log_every
+                or values["env_steps"] >= current["stage_target"]
+            )
+            if evaluation_due and values["critic_updates"] > 0:
+                evaluation = trainer.evaluate(preference, episodes=eval_episodes)
+                evaluation_scalars = {
+                    f"return/{OBJECTIVES[index]}": float(evaluation["returns"][index])
+                    for index in visible
+                }
+                evaluation_scalars["episode_length"] = float(evaluation["episode_length"])
+                tracker.scalars("evaluation", evaluation_scalars)
+                last_evaluation.clear()
+                last_evaluation.update(evaluation)
+                evaluated = " ".join(
+                    f"{OBJECTIVES[index]}={evaluation['returns'][index]:+.2f}" for index in visible
+                )
+                print(
+                    f"[eval] stage={current['stage_name']} step={values['env_steps']} "
+                    f"return {evaluated} length={evaluation['episode_length']:.1f}",
+                    flush=True,
+                )
             if values["critic_updates"] % live_every < log_every:
                 save_live_actor(
                     run_dir / "live" / "actor.pt",
@@ -191,12 +289,14 @@ def main() -> None:
                     preference=preference.tolist(),
                 )
             elapsed = time.monotonic() - started
-            rate = values["env_steps"] / elapsed if elapsed > 0 else 0.0
+            trained = values["env_steps"] - start_steps
+            rate = trained / elapsed if elapsed > 0 else 0.0
             returns = " ".join(
                 f"{OBJECTIVES[index]}={episode_return[index]:+.2f}" for index in visible
             )
             print(
-                f"[train] step={values['env_steps']} critic={values['critic_updates']} "
+                f"[train] stage={current['stage_name']} step={values['env_steps']} "
+                f"critic={values['critic_updates']} "
                 f"actor={values['actor_updates']} reward={values['reward_updates']} "
                 f"closs={values['critic_loss']:.4f} aloss={values['actor_loss']:.4f} "
                 f"rloss={values['reward_loss']:.4f} episodes={values['episodes']} "
@@ -204,27 +304,80 @@ def main() -> None:
                 flush=True,
             )
 
-        trainer.learn(
-            steps,
-            0,
-            visible,
-            log_every=log_every,
-            on_log=on_log,
-        )
+        cumulative = start_steps
+        snapshot_paths: list[str] = []
+        for offset, (name, visible_stage, stage_steps_item) in enumerate(stage_specs):
+            stage_index = base_stage_index + offset
+            stage_start = trainer.stats.env_steps
+            cumulative += stage_steps_item
+            current.update(
+                {
+                    "stage_index": stage_index,
+                    "stage_name": name,
+                    "visible": visible_stage,
+                    "preference": preference_vector(visible_stage),
+                    "stage_start": stage_start,
+                    "stage_target": cumulative,
+                }
+            )
+            trainer.learn(
+                cumulative,
+                stage_index,
+                visible_stage,
+                log_every=log_every,
+                on_log=on_log,
+            )
+            stage_snapshot = trainer.save_snapshot(
+                run_dir / snapshot_dir_name / f"stage_{stage_index + 1}_{name}.pt"
+            )
+            snapshot_paths.append(str(stage_snapshot))
+            print(
+                f"[snapshot] stage={stage_index} name={name} "
+                f"step={trainer.stats.env_steps} -> {stage_snapshot}",
+                flush=True,
+            )
+        final_snapshot = trainer.save_snapshot(run_dir / snapshot_dir_name / "final.pt")
+        snapshot_paths.append(str(final_snapshot))
         elapsed = time.monotonic() - started
+        trained_steps = trainer.stats.env_steps - start_steps
         summary = {
             "purpose": "development_link_or_learnability_probe_not_a_result",
-            "stage": stage_name,
-            "stage_objectives": [OBJECTIVES[index] for index in visible],
+            "stage": final_name,
+            "stage_objectives": [OBJECTIVES[index] for index in final_visible],
+            "stages": [
+                {
+                    "stage_index": base_stage_index + offset,
+                    "name": name,
+                    "objectives": [OBJECTIVES[index] for index in visible_stage],
+                    "steps": stage_steps_item,
+                }
+                for offset, (name, visible_stage, stage_steps_item) in enumerate(stage_specs)
+            ],
+            "start_steps": start_steps,
+            "restored_snapshot": str(restore_snapshot) if restore_snapshot is not None else None,
             "environment_steps": trainer.stats.env_steps,
+            "trained_steps": trained_steps,
             "critic_updates": trainer.stats.critic_updates,
             "actor_updates": trainer.stats.actor_updates,
             "reward_updates": trainer.stats.reward_updates,
             "episodes": trainer.stats.episodes,
             "wall_seconds": elapsed,
-            "steps_per_second": trainer.stats.env_steps / elapsed if elapsed > 0 else None,
+            "steps_per_second": trained_steps / elapsed if elapsed > 0 else None,
             "config": config.to_dict(),
             "torch_threads": torch_threads,
+            "snapshots": snapshot_paths,
+            "final_evaluation": (
+                {
+                    "objectives": {
+                        OBJECTIVES[index]: float(last_evaluation["returns"][index])
+                        for index in final_visible
+                    },
+                    "episode_length": float(last_evaluation["episode_length"]),
+                    "episodes": eval_episodes,
+                }
+                if last_evaluation
+                else None
+            ),
         }
         (run_dir / "summary.json").write_text(
             json.dumps(summary, indent=2) + "\n", encoding="utf-8"

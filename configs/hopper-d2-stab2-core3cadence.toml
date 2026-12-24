@@ -1,0 +1,36 @@
+# SPEC-025 D2 stability control round 2 (core3cadence): replay 1M base + CORE3 actor_freq 10, target soft update only at actor update, HER preference weight_num=3, xavier init, per-dim exploration noise.
+# Same 500k jump/energy probe, seed 101, evaluation every 20k steps.
+[run]
+output = "runs/hopper-d2-stab2-core3cadence-s101"
+seed = 101
+steps = 500000
+stage = "energy_jump"
+log_every = 5000
+live_every = 5000
+torch_threads = 1
+eval_every = 20000
+eval_episodes = 5
+
+[trainer]
+warmup_steps = 10000
+hidden_dim = 256
+layers = 2
+batch_size = 256
+replay_capacity = 1000000
+actor_lr = 0.0003
+critic_lr = 0.0003
+reward_lr = 0.0001
+gamma = 0.99
+tau = 0.005
+policy_noise = 0.2
+noise_clip = 0.5
+exploration_noise = 0.1
+actor_delay = 10
+reward_batch_size = 256
+reward_state_loss_weight = 1.0
+freeze_reward_encoder_after_first_stage = true
+device = "cpu"
+soft_update_mode = "actor_update"
+preference_augment = 3
+xavier_init = true
+scale_exploration_noise = true
