@@ -24,7 +24,7 @@
 | --- | --- | --- |
 | Envelope MORL | https://github.com/RunzheYang/MORL | 链接见本地论文参考文献；本轮未访问、未下载、未核验兼容性或许可证 |
 | CORE3 | [官方仓库](https://github.com/lilh76/CORe3)、[作者完整版含附录](https://lilh.site/data/file/core3.pdf) | 已核验四环境并接入正式 FTN 数据；仅本地忽略目录缓存，未执行上游；见 [核验记录](core3.md) |
-| CBP / ReDo / InFeR 等研究论文 | [PDF 来源与版本](paper-sources.md)、[中文阅读卡](../wiki/papers/README.md) | 8 篇公开原文已本地缓存，全文不随 Git 分发；未引入上游代码，不代表源码复现 |
+| CBP / ReDo / InFeR 等研究论文 | [PDF 来源与版本](paper-sources.md)、[中文阅读卡](../wiki/papers/README.md) | 10 篇公开原文已本地缓存，全文不随 Git 分发；未引入上游代码，不代表源码复现 |
 
 CORE3 已核对阶段 replay、目标序列与奖励模型默认冻结规则；正式接入仍需处理外部资产许可、旧依赖移植、论文/源码差异和 BWT 零分母规则。FTN 默认表格奖励模型；其他神经奖励模型在首阶段后默认冻结编码器，详见 [核验记录](core3.md)。
 

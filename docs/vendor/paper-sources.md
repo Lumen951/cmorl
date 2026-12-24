@@ -18,8 +18,10 @@ PDF 位于被 Git 忽略的 `docs/vendor/papers/`，每篇单独建目录，下�
 | `lyle2024-disentangling` | arXiv:2402.18762v1，2024-02-29 | [固定版本 PDF](https://arxiv.org/pdf/2402.18762v1) | 6428677 |
 | `tang2025-churn` | ICML 2025，PMLR 267 的官方资产镜像 | [论文页面](https://proceedings.mlr.press/v267/tang25g.html)、[镜像 PDF](https://raw.githubusercontent.com/mlresearch/v267/main/assets/tang25g/tang25g.pdf) | 4921667 |
 | `liu2025-expansion` | arXiv:2410.07994v3，2025-06-02；ICLR 2025 论文 | [固定版本 PDF](https://arxiv.org/pdf/2410.07994v3) | 6331349 |
+| `kirkpatrick2017-ewc` | arXiv:1612.00796v2，2017-01-25；PNAS 2017 正式版见 DOI 10.1073/pnas.1611835114（出版方页面返回 403，未取得版式 PDF） | [固定版本 PDF](https://arxiv.org/pdf/1612.00796v2) | 1250137 |
+| `kong2026-growing` | arXiv:2608.01475v1，2026-08-02 | [固定版本 PDF](https://arxiv.org/pdf/2608.01475v1) | 7110789 |
 
-缓存中每个 ID 下的文件名均为 `paper.pdf`。总大小为 43,373,534 字节，约 41.36 MiB，不包含 manifest。
+缓存中每个 ID 下的文件名均为 `paper.pdf`。以上十篇总大小为 51,734,460 字节，约 49.34 MiB，不包含 manifest。EWC 与 growth 两篇于 2026-12-23 补入，其余八篇于 2026-12-04 获取。
 
 ## SHA-256
 
@@ -33,6 +35,8 @@ PDF 位于被 Git 忽略的 `docs/vendor/papers/`，每篇单独建目录，下�
 | `lyle2024-disentangling` | `815b00d9d87eb371ef001d8798ea6fe7ee173b46a2b486b99902e5750b82b7b8` |
 | `tang2025-churn` | `2e1d555ba0509fc23d72efa18fe728f2e9b1ae4734a94652e244f070f0f0d3e2` |
 | `liu2025-expansion` | `a356bb9cc1a9cd2d1141c83dfc5bd75c419fef3a83f93b090b1cb0cf61a051cc` |
+| `kirkpatrick2017-ewc` | `5e181839191ab4582da2b5ff9666f5222e40b8b8d2f1cdf4fa7100b3a58d7a29` |
+| `kong2026-growing` | `fb764e56adcae5ce54906557af94392dda138521b91222d9f037fa6bf8b167ed` |
 
 ## 版权、版本与引入范围
 
