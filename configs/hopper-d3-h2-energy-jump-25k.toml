@@ -1,0 +1,39 @@
+# SPEC-026 H2 short closed-loop branch: energy/jump from the 1M-step D3 stage-2 snapshot.
+# Stage 3 (0-based index 2) for 25k steps; identical trainer settings to hopper-d3-history-s101.
+# Evaluation every 5k steps gives points at 5k, 10k, 15k, 20k and 25k; the 0 point is reported separately.
+[run]
+output = "runs/hopper-d3-h2-energy-jump-25k-s101"
+seed = 101
+steps = 25000
+stage = "energy_jump"
+restore_snapshot = "runs/hopper-d3-history-s101/snapshots/stage_2_energy_low.pt"
+log_every = 5000
+live_every = 5000
+torch_threads = 1
+eval_every = 5000
+eval_episodes = 5
+snapshot_dir = "snapshots"
+
+[trainer]
+warmup_steps = 10000
+hidden_dim = 256
+layers = 2
+batch_size = 256
+replay_capacity = 1000000
+actor_lr = 0.0003
+critic_lr = 0.0003
+reward_lr = 0.0001
+gamma = 0.99
+tau = 0.005
+policy_noise = 0.2
+noise_clip = 0.5
+exploration_noise = 0.1
+actor_delay = 10
+reward_batch_size = 256
+reward_state_loss_weight = 1.0
+freeze_reward_encoder_after_first_stage = true
+device = "cpu"
+soft_update_mode = "actor_update"
+preference_augment = 3
+xavier_init = true
+scale_exploration_noise = true
