@@ -1,0 +1,37 @@
+# From-scratch control for SPEC-025 D3 stage 2 (energy + low), seed 101.
+# Same trainer settings as hopper-d3-history-s101; one 500k stage and no history.
+[run]
+output = "runs/hopper-d2-energy-low-500k-s101"
+seed = 101
+stages = ["energy_low"]
+stage_steps = 500000
+log_every = 5000
+live_every = 5000
+torch_threads = 1
+eval_every = 20000
+eval_episodes = 5
+snapshot_dir = "snapshots"
+
+[trainer]
+warmup_steps = 10000
+hidden_dim = 256
+layers = 2
+batch_size = 256
+replay_capacity = 1000000
+actor_lr = 0.0003
+critic_lr = 0.0003
+reward_lr = 0.0001
+gamma = 0.99
+tau = 0.005
+policy_noise = 0.2
+noise_clip = 0.5
+exploration_noise = 0.1
+actor_delay = 10
+reward_batch_size = 256
+reward_state_loss_weight = 1.0
+freeze_reward_encoder_after_first_stage = true
+device = "cpu"
+soft_update_mode = "actor_update"
+preference_augment = 3
+xavier_init = true
+scale_exploration_noise = true

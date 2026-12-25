@@ -263,15 +263,17 @@ def plot_mechanism() -> None:
     for filename, label in [
         ("stage_1_forward_energy.pt", "stage 1 end (0.5M)"),
         ("stage_2_energy_low.pt", "stage 2 end (1.0M)"),
+        ("stage_3_low_forward.pt", "stage 3 end (1.5M)"),
     ]:
         path = RUN / "snapshots" / filename
         if path.exists():
             actor, step, _ = load_snapshot_actor(path)
             entries.append((label, actor, step))
-    live_path = RUN / "live" / "actor.pt"
-    if live_path.exists():
-        actor, payload = load_live_actor(live_path)
-        entries.append((f"latest live ({payload.get('step', 0) / 1000:.0f}k)", actor, int(payload.get("step", 0))))
+    if not (RUN / "snapshots" / "stage_3_low_forward.pt").exists():
+        live_path = RUN / "live" / "actor.pt"
+        if live_path.exists():
+            actor, payload = load_live_actor(live_path)
+            entries.append((f"latest live ({payload.get('step', 0) / 1000:.0f}k)", actor, int(payload.get("step", 0))))
     if not entries:
         return
 
