@@ -82,7 +82,20 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--live-every", type=int, default=None)
     parser.add_argument("--eval-every", type=int, default=None)
     parser.add_argument("--eval-episodes", type=int, default=None)
+    parser.add_argument("--snapshot-every", type=int, default=None,
+                        help="optional periodic snapshot interval in environment steps")
     parser.add_argument("--torch-threads", type=int, default=None)
+    parser.add_argument("--critic-lr-factor", type=float, default=None,
+                        help="explicit fork override multiplying the critic Adam learning rate")
+    parser.add_argument("--reset-critic-adam", action="store_true", default=None,
+                        help="explicit fork override replacing critic Adam state after restore")
+    parser.add_argument("--paired-seed", type=int, default=None,
+                        help="non-negative seed for paired episode/step/update RNG streams")
+    parser.add_argument("--preference-sampling", default=None,
+                        help="dirichlet, exact, grid, or mixture")
+    parser.add_argument("--preference-exact-weight", type=float, default=None)
+    parser.add_argument("--preference-grid-weight", type=float, default=None)
+    parser.add_argument("--preference-dirichlet-weight", type=float, default=None)
     parser.add_argument("--no-tensorboard", action="store_true")
     return parser.parse_args()
 
@@ -109,6 +122,23 @@ def main() -> None:
             return cli_value
         return run_options.get(name, default)
 
+    fork_fields = (
+        "paired_seed",
+        "preference_sampling",
+        "preference_exact_weight",
+        "preference_grid_weight",
+        "preference_dirichlet_weight",
+        "critic_lr_factor",
+        "reset_critic_adam",
+    )
+    fork_overrides: dict = {}
+    for name in fork_fields:
+        cli_value = getattr(args, name, None)
+        if cli_value is not None:
+            fork_overrides[name] = cli_value
+        elif name in run_options:
+            fork_overrides[name] = run_options[name]
+
     # CLI overrides for trainer hyperparameters
     for name in TRAINER_FIELDS:
         value = getattr(args, name, None)
@@ -126,6 +156,9 @@ def main() -> None:
     live_every = int(pick("live_every", args.live_every, 1000))
     eval_every = int(pick("eval_every", args.eval_every, 10_000))
     eval_episodes = int(pick("eval_episodes", args.eval_episodes, 3))
+    snapshot_every = int(pick("snapshot_every", args.snapshot_every, 0))
+    if snapshot_every < 0:
+        raise SystemExit("snapshot_every must be non-negative")
     torch_threads = int(pick("torch_threads", args.torch_threads, 4))
     output = pick("output", args.run_dir, None)
     if output is None:
@@ -135,6 +168,20 @@ def main() -> None:
     unknown = set(trainer_options) - TRAINER_FIELDS
     if unknown:
         raise SystemExit(f"unknown trainer options: {sorted(unknown)}")
+    if restore_snapshot is not None:
+        # Fork protocol fields belong in [run] or on the CLI; they are applied
+        # only after validating the source snapshot config.
+        for name in ("paired_seed", "preference_sampling", "preference_exact_weight",
+                     "preference_grid_weight", "preference_dirichlet_weight"):
+            if name in trainer_options:
+                raise SystemExit(
+                    f"{name} is a fork option for restored runs; put it in [run] or use the CLI"
+                )
+    else:
+        for name in ("paired_seed", "preference_sampling", "preference_exact_weight",
+                     "preference_grid_weight", "preference_dirichlet_weight"):
+            if name in fork_overrides:
+                trainer_options[name] = fork_overrides.pop(name)
     trainer_options.setdefault("seed", seed)
     trainer_options["seed"] = seed
     config = HopperTrainerConfig(**trainer_options)
@@ -159,13 +206,17 @@ def main() -> None:
     if restore_snapshot is not None:
         snapshot_path = Path(restore_snapshot)
         try:
-            trainer = HopperTrainer.from_snapshot(snapshot_path, config)
+            trainer = HopperTrainer.from_snapshot(snapshot_path, config, **fork_overrides)
         except ValueError as error:
             raise SystemExit(f"cannot restore snapshot {snapshot_path}: {error}") from error
+        config = trainer.config
         base_stage_index = trainer.stage_index + 1
         start_steps = trainer.stats.env_steps
     else:
         trainer = HopperTrainer(config)
+        if fork_overrides:
+            trainer.apply_fork_overrides(**fork_overrides)
+            config = trainer.config
         base_stage_index = 0
         start_steps = 0
 
@@ -193,8 +244,10 @@ def main() -> None:
                 for offset, (name, visible_stage, stage_steps_item) in enumerate(stage_specs)
             ],
             "trainer": config.to_dict(),
+            "fork_overrides": trainer.fork_overrides,
             "torch_threads": torch_threads,
             "snapshot_dir": snapshot_dir_name,
+            "snapshot_every": snapshot_every,
             "restored_snapshot": str(restore_snapshot) if restore_snapshot is not None else "",
         },
     }
@@ -220,6 +273,7 @@ def main() -> None:
         )
 
         last_evaluation: dict = {}
+        periodic_paths: list[str] = []
         current = {
             "stage_index": base_stage_index,
             "stage_name": stage_specs[0][0],
@@ -258,6 +312,17 @@ def main() -> None:
             episode_return = values["episode_return"]
             for index in visible:
                 scalars[f"return/{OBJECTIVES[index]}"] = float(episode_return[index])
+            coverage = values.get("preference_coverage", {})
+            fractions = coverage.get("source_fractions", {})
+            for name in ("exact", "grid", "dirichlet"):
+                scalars[f"preference/{name}_fraction"] = fractions.get(name)
+            scalars["preference/max_weight"] = coverage.get("max_weight")
+            scalars["preference/min_positive_weight"] = coverage.get("min_positive_weight")
+            scalars["preference/unique"] = coverage.get("unique_preferences")
+            scalars["preference/grid_coverage"] = coverage.get("grid_coverage")
+            scalars["preference/exact_current_pair_fraction"] = coverage.get(
+                "exact_current_pair_fraction"
+            )
             tracker.scalars("train", scalars, force_tensorboard=True)
             evaluation_due = (
                 values["env_steps"] % eval_every < log_every
@@ -288,6 +353,21 @@ def main() -> None:
                     step=values["env_steps"],
                     preference=preference.tolist(),
                 )
+            if (
+                snapshot_every > 0
+                and values["env_steps"] % snapshot_every == 0
+                and values["env_steps"] < current["stage_target"]
+            ):
+                periodic_path = trainer.save_snapshot(
+                    run_dir / snapshot_dir_name / f"step_{values['env_steps']}.pt"
+                )
+                if str(periodic_path) not in periodic_paths:
+                    periodic_paths.append(str(periodic_path))
+                    print(
+                        f"[checkpoint] stage={current['stage_name']} "
+                        f"step={values['env_steps']} -> {periodic_path}",
+                        flush=True,
+                    )
             elapsed = time.monotonic() - started
             trained = values["env_steps"] - start_steps
             rate = trained / elapsed if elapsed > 0 else 0.0
@@ -364,8 +444,11 @@ def main() -> None:
             "wall_seconds": elapsed,
             "steps_per_second": trained_steps / elapsed if elapsed > 0 else None,
             "config": config.to_dict(),
+            "fork_overrides": trainer.fork_overrides,
+            "preference_coverage": trainer.preference_coverage(),
             "torch_threads": torch_threads,
             "snapshots": snapshot_paths,
+            "periodic_snapshots": periodic_paths,
             "final_evaluation": (
                 {
                     "objectives": {
@@ -381,6 +464,9 @@ def main() -> None:
         }
         (run_dir / "summary.json").write_text(
             json.dumps(summary, indent=2) + "\n", encoding="utf-8"
+        )
+        (run_dir / "preference-coverage.json").write_text(
+            json.dumps(trainer.preference_coverage(), indent=2) + "\n", encoding="utf-8"
         )
 
 

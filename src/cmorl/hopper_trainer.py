@@ -20,7 +20,9 @@ configuration, not the frozen CORE3 settings.
 from __future__ import annotations
 
 import copy
-from dataclasses import asdict, dataclass, fields
+from dataclasses import asdict, dataclass, fields, replace
+import hashlib
+from itertools import combinations
 from pathlib import Path
 from typing import Callable, Sequence
 
@@ -36,6 +38,7 @@ from .mo_hopper import (
     PILOT_HISTORY_STAGES,
     MOHopperEnv,
     mask_rewards,
+    preference_vector,
 )
 
 OBJECTIVE_INDEX = {name: index for index, name in enumerate(OBJECTIVES)}
@@ -110,9 +113,44 @@ class HopperTrainerConfig:
     reward_state_loss_weight: float = 1.0
     freeze_reward_encoder_after_first_stage: bool = True
     device: str = "cpu"
+    # Clean-protocol options (defaults preserve the historical D3 behaviour).
+    # ``paired_seed >= 0`` replaces sequential RNG draws with streams keyed by
+    # local episode / environment-step / update indices; see ``learn``.
+    paired_seed: int = -1
+    preference_sampling: str = "dirichlet"
+    preference_exact_weight: float = 0.0
+    preference_grid_weight: float = 0.0
+    preference_dirichlet_weight: float = 1.0
 
     def to_dict(self) -> dict:
         return asdict(self)
+
+
+PREFERENCE_SAMPLING_MODES = ("dirichlet", "exact", "grid", "mixture")
+GRID_WEIGHTS = (0.0, 0.25, 0.5, 0.75, 1.0)
+FORK_OVERRIDE_FIELDS = {
+    "critic_lr_factor",
+    "reset_critic_adam",
+    "paired_seed",
+    "preference_sampling",
+    "preference_exact_weight",
+    "preference_grid_weight",
+    "preference_dirichlet_weight",
+}
+
+
+def _validate_preference_config(config: HopperTrainerConfig) -> None:
+    if config.preference_sampling not in PREFERENCE_SAMPLING_MODES:
+        raise ValueError(f"Unknown preference_sampling: {config.preference_sampling}")
+    weights = (
+        config.preference_exact_weight,
+        config.preference_grid_weight,
+        config.preference_dirichlet_weight,
+    )
+    if any(not np.isfinite(value) or value < 0.0 for value in weights):
+        raise ValueError("preference mixture weights must be finite and non-negative")
+    if config.preference_sampling == "mixture" and abs(sum(weights) - 1.0) > 1e-6:
+        raise ValueError("preference mixture weights must sum to 1")
 
 
 class HopperReplay:
@@ -270,6 +308,9 @@ class HopperTrainer:
         self.config = config if config is not None else HopperTrainerConfig()
         if self.config.soft_update_mode not in ("every_step", "actor_update"):
             raise ValueError(f"Unknown soft_update_mode: {self.config.soft_update_mode}")
+        if self.config.paired_seed < -1:
+            raise ValueError("paired_seed must be -1 (disabled) or non-negative")
+        _validate_preference_config(self.config)
         torch.manual_seed(self.config.seed)
         self.env = MOHopperEnv(seed=self.config.seed)
         self.observation_dim = self.env.obs_dim
@@ -342,6 +383,106 @@ class HopperTrainer:
         self.visible_mask = np.zeros(self.num_objectives, dtype=bool)
         self._last_observation: np.ndarray | None = None
         self._last_preference: np.ndarray | None = None
+        # Local counters for paired streams.  They deliberately start at zero
+        # after a fork, independently of the source history's counters.
+        self._paired_episode = 0
+        self._paired_steps = 0
+        self._paired_critic_updates = 0
+        self._paired_reward_updates = 0
+        self._paired_step_index: int | None = None
+        self.fork_overrides: list[dict] = []
+        self._reset_preference_coverage()
+
+    # ----------------------------------------------------- preferences/cov
+    def _reset_preference_coverage(self) -> None:
+        self.preference_counts: dict[str, int] = {}
+        self.preference_source_counts = {"exact": 0, "grid": 0, "dirichlet": 0}
+
+    @staticmethod
+    def _preference_key(preference: np.ndarray) -> str:
+        parts = [
+            f"{index}:{float(weight):.3f}"
+            for index, weight in enumerate(preference)
+            if float(weight) > 1e-6
+        ]
+        return ",".join(parts) if parts else "empty"
+
+    def _record_preference(self, preference: np.ndarray, source: str) -> np.ndarray:
+        self.preference_source_counts[source] += 1
+        key = self._preference_key(preference)
+        self.preference_counts[key] = self.preference_counts.get(key, 0) + 1
+        return preference
+
+    def preference_coverage(self) -> dict:
+        """Return coverage diagnostics for the preferences seen in this stage."""
+        total = int(sum(self.preference_source_counts.values()))
+        encountered = sorted(self.encountered)
+        current = tuple(sorted(self.visible_objectives))
+        exact_key = self._preference_key(preference_vector(current))
+        grid_values = {round(float(value), 3) for value in GRID_WEIGHTS}
+        pair_cells: set[tuple[int, int, float]] = set()
+        one_hot: set[int] = set()
+        for key in self.preference_counts:
+            if key == "empty":
+                continue
+            values = {}
+            for part in key.split(","):
+                index, weight = part.split(":")
+                values[int(index)] = round(float(weight), 3)
+            if len(values) == 1 and next(iter(values.values())) == 1.0:
+                one_hot.add(next(iter(values)))
+            elif len(values) == 2:
+                (first, weight_first), (second, _) = sorted(values.items())
+                if weight_first in grid_values and round(1.0 - weight_first, 3) in grid_values:
+                    pair_cells.add((first, second, weight_first))
+        pair_count = len(list(combinations(encountered, 2)))
+        # Internal grid points per pair plus one-hot endpoints.  The endpoint
+        # weights 0 and 1 are represented by the one-hot cells above.
+        internal = max(0, len(GRID_WEIGHTS) - 2)
+        grid_total = pair_count * internal + len(encountered)
+        grid_covered = len(pair_cells) + len(one_hot & set(encountered))
+        weights_by_key = {}
+        for key, count in self.preference_counts.items():
+            if key == "empty":
+                continue
+            for part in key.split(","):
+                _, weight = part.split(":")
+                weights_by_key[round(float(weight), 3)] = weights_by_key.get(round(float(weight), 3), 0) + count
+        max_weight = max(weights_by_key) if weights_by_key else None
+        min_positive = min(weights_by_key) if weights_by_key else None
+        return {
+            "total": total,
+            "source_counts": dict(self.preference_source_counts),
+            "source_fractions": {
+                name: (value / total if total else None)
+                for name, value in self.preference_source_counts.items()
+            },
+            "exact_current_pair_count": int(self.preference_counts.get(exact_key, 0)),
+            "exact_current_pair_fraction": (
+                self.preference_counts.get(exact_key, 0) / total if total else None
+            ),
+            "max_weight": max_weight,
+            "min_positive_weight": min_positive,
+            "unique_preferences": len([key for key in self.preference_counts if key != "empty"]),
+            "grid_cells_covered": int(grid_covered),
+            "grid_cells_total": int(grid_total),
+            "grid_coverage": (grid_covered / grid_total if grid_total else None),
+            "counts": dict(sorted(self.preference_counts.items())),
+        }
+
+    def _paired_uint64(self, stream: str, index: int) -> int:
+        if self.config.paired_seed < 0:
+            raise RuntimeError("paired streams are disabled")
+        payload = f"{self.config.paired_seed}:{stream}:{int(index)}".encode("utf-8")
+        return int.from_bytes(hashlib.sha256(payload).digest()[:8], "little") & ((1 << 63) - 1)
+
+    def _paired_numpy(self, stream: str, index: int) -> np.random.Generator:
+        return np.random.default_rng(self._paired_uint64(stream, index))
+
+    def _paired_torch(self, stream: str, index: int) -> torch.Generator:
+        generator = torch.Generator()
+        generator.manual_seed(self._paired_uint64(stream, index))
+        return generator
 
     # --------------------------------------------------------------- stages
     def set_stage(self, stage_index: int, visible_objectives: Sequence[int]) -> None:
@@ -364,6 +505,7 @@ class HopperTrainer:
         self.visible_mask[list(visible)] = True
         self.replay.clear()
         self._configure_reward_optimizer()
+        self._reset_preference_coverage()
 
     def _configure_reward_optimizer(self) -> None:
         frozen = (
@@ -383,20 +525,59 @@ class HopperTrainer:
         self.reward_optimizer = torch.optim.Adam(parameters, lr=self.config.reward_lr)
 
     # ----------------------------------------------------------- preferences
-    def sample_preference(self, rng: np.random.Generator | None = None) -> np.ndarray:
-        encountered = sorted(self.encountered)
-        if not encountered:
-            raise RuntimeError("set_stage() must be called before sampling preferences")
-        generator = self.preference_rng if rng is None else rng
+    def _draw_dirichlet(self, generator: np.random.Generator, encountered: list[int]) -> np.ndarray:
         weights = generator.dirichlet(np.ones(len(encountered), dtype=np.float64))
         preference = np.zeros(self.num_objectives, dtype=np.float32)
         preference[encountered] = weights.astype(np.float32)
         return preference
 
+    def sample_preference(self, rng: np.random.Generator | None = None) -> np.ndarray:
+        encountered = sorted(self.encountered)
+        if not encountered:
+            raise RuntimeError("set_stage() must be called before sampling preferences")
+        generator = self.preference_rng if rng is None else rng
+        mode = self.config.preference_sampling
+        if mode == "mixture":
+            draw = float(generator.random())
+            exact = self.config.preference_exact_weight
+            grid = self.config.preference_grid_weight
+            if draw < exact:
+                mode = "exact"
+            elif draw < exact + grid:
+                mode = "grid"
+            else:
+                mode = "dirichlet"
+        if mode == "dirichlet":
+            return self._record_preference(self._draw_dirichlet(generator, encountered), "dirichlet")
+        if mode == "exact":
+            active = tuple(sorted(self.visible_objectives))
+            if len(active) != 2:
+                raise ValueError("exact preference needs a two-objective stage")
+            preference = np.zeros(self.num_objectives, dtype=np.float32)
+            preference[active[0]] = 0.5
+            preference[active[1]] = 0.5
+            return self._record_preference(preference, "exact")
+        if mode == "grid":
+            pairs = list(combinations(encountered, 2))
+            if not pairs:
+                raise ValueError("grid preference needs at least two encountered objectives")
+            first, second = pairs[int(generator.integers(len(pairs)))]
+            weight = float(GRID_WEIGHTS[int(generator.integers(len(GRID_WEIGHTS)))])
+            preference = np.zeros(self.num_objectives, dtype=np.float32)
+            preference[first] = weight
+            preference[second] = 1.0 - weight
+            return self._record_preference(preference, "grid")
+        raise ValueError(f"Unknown preference_sampling: {mode}")
+
     # ---------------------------------------------------------------- acting
     def act(self, observation: np.ndarray, preference: np.ndarray, *, explore: bool = True) -> np.ndarray:
+        paired_step = self._paired_step_index
+        paired = paired_step is not None and self.config.paired_seed >= 0
+        exploration_rng = (
+            self._paired_numpy("explore", paired_step) if paired else self.exploration_rng
+        )
         if explore and self.stats.env_steps < self.config.warmup_steps:
-            return self.exploration_rng.uniform(
+            return exploration_rng.uniform(
                 self.env.action_low, self.env.action_high
             ).astype(np.float32)
         with torch.no_grad():
@@ -409,7 +590,7 @@ class HopperTrainer:
                 # CORE3 ContinuousActionSelector scales exploration noise by
                 # max_action: [2, 2, 4] * 0.1 = [0.2, 0.2, 0.4].
                 noise_std = self.config.exploration_noise * self.env.action_high
-            noise = self.exploration_rng.normal(
+            noise = exploration_rng.normal(
                 0.0, noise_std, size=self.action_dim
             ).astype(np.float32)
             action = action + noise
@@ -425,6 +606,9 @@ class HopperTrainer:
         """
         if getattr(self, "_eval_env", None) is None:
             self._eval_env = MOHopperEnv(seed=self.config.seed + 9000)
+            self._eval_reset_state = copy.deepcopy(self._eval_env.get_rng_state())
+        else:
+            self._eval_env.set_rng_state(copy.deepcopy(self._eval_reset_state))
         env = self._eval_env
         returns = np.zeros(self.num_objectives, dtype=np.float64)
         lengths = 0
@@ -455,16 +639,27 @@ class HopperTrainer:
         return rewards * encountered.to(rewards.dtype)
 
     def update_critic(self, batch: dict[str, torch.Tensor] | None = None) -> float:
+        paired_update = self.stats.critic_updates if self.config.paired_seed >= 0 else None
         if batch is None:
-            batch = self.replay.sample(self.config.batch_size, self.replay_rng)
+            replay_rng = (
+                self._paired_numpy("critic_replay", self._paired_critic_updates)
+                if paired_update is not None
+                else self.replay_rng
+            )
+            batch = self.replay.sample(self.config.batch_size, replay_rng)
         obs = batch["obs"]
         action = batch["action"]
         preference = batch["preference"]
         next_obs = batch["next_obs"]
         done = batch["done"].to(torch.float32)
         rewards = self.complete_rewards(batch)
+        noise_generator = (
+            self._paired_torch("target_noise", self._paired_critic_updates)
+            if self.config.paired_seed >= 0
+            else self.noise_generator
+        )
         with torch.no_grad():
-            noise = torch.randn(action.shape, generator=self.noise_generator) * self.config.policy_noise
+            noise = torch.randn(action.shape, generator=noise_generator) * self.config.policy_noise
             noise = noise.clamp(-self.config.noise_clip, self.config.noise_clip)
             next_action = (self.actor_target(next_obs, preference) + noise).clamp(
                 self.action_low, self.action_high
@@ -496,13 +691,20 @@ class HopperTrainer:
                 self.config.grad_clip_norm,
             )
         self.critic_optimizer.step()
+        if self.config.paired_seed >= 0:
+            self._paired_critic_updates += 1
         self.stats.critic_updates += 1
         self.stats.critic_loss = float(loss.detach())
         return self.stats.critic_loss
 
     def update_actor(self, batch: dict[str, torch.Tensor] | None = None) -> float:
         if batch is None:
-            batch = self.replay.sample(self.config.batch_size, self.replay_rng)
+            replay_rng = (
+                self._paired_numpy("actor_replay", self._paired_critic_updates)
+                if self.config.paired_seed >= 0
+                else self.replay_rng
+            )
+            batch = self.replay.sample(self.config.batch_size, replay_rng)
         obs = batch["obs"]
         preference = batch["preference"]
         policy_action = self.actor(obs, preference)
@@ -523,7 +725,12 @@ class HopperTrainer:
 
     def update_reward_model(self, batch: dict[str, torch.Tensor] | None = None) -> float:
         if batch is None:
-            batch = self.replay.sample(self.config.reward_batch_size, self.replay_rng)
+            replay_rng = (
+                self._paired_numpy("reward_replay", self._paired_reward_updates)
+                if self.config.paired_seed >= 0
+                else self.replay_rng
+            )
+            batch = self.replay.sample(self.config.reward_batch_size, replay_rng)
         predicted_next, predicted_reward = self.reward_model(batch["obs"], batch["action"])
         mask = batch["visible"].to(predicted_reward.dtype)
         reward_loss = (
@@ -540,6 +747,8 @@ class HopperTrainer:
                 self.config.grad_clip_norm,
             )
         self.reward_optimizer.step()
+        if self.config.paired_seed >= 0:
+            self._paired_reward_updates += 1
         self.stats.reward_updates += 1
         self.stats.reward_loss = float(loss.detach())
         return self.stats.reward_loss
@@ -558,8 +767,16 @@ class HopperTrainer:
     # ------------------------------------------------------------- snapshots
     def reset_environment(self) -> None:
         """Start a fresh training episode with a preference from encountered objectives."""
-        self._last_observation = self.env.reset()
-        self._last_preference = self.sample_preference()
+        if self.config.paired_seed >= 0:
+            index = self._paired_episode
+            reset_seed = self._paired_uint64("episode_reset", index) % (2**31 - 1)
+            self._last_observation = self.env.reset(seed=int(reset_seed))
+            preference_rng = self._paired_numpy("episode_preference", index)
+            self._last_preference = self.sample_preference(rng=preference_rng)
+            self._paired_episode += 1
+        else:
+            self._last_observation = self.env.reset()
+            self._last_preference = self.sample_preference()
 
     def snapshot_state(self) -> dict:
         """Return everything needed to resume or fork training deterministically.
@@ -605,6 +822,17 @@ class HopperTrainer:
                 "noise_generator": self.noise_generator.get_state().clone(),
                 "environment": self.env.get_rng_state(),
             },
+            "paired": {
+                "episode": self._paired_episode,
+                "steps": self._paired_steps,
+                "critic_updates": self._paired_critic_updates,
+                "reward_updates": self._paired_reward_updates,
+            },
+            "preference_coverage": {
+                "counts": dict(self.preference_counts),
+                "sources": dict(self.preference_source_counts),
+            },
+            "fork_overrides": copy.deepcopy(self.fork_overrides),
         }
 
     def load_snapshot_state(self, state: dict) -> None:
@@ -616,7 +844,12 @@ class HopperTrainer:
         """
         if state.get("format") != SNAPSHOT_FORMAT:
             raise ValueError(f"Unsupported snapshot format: {state.get('format')!r}")
-        if state.get("config") != self.config.to_dict():
+        raw_config = dict(state.get("config", {}))
+        try:
+            saved_config = HopperTrainerConfig(**raw_config)
+        except TypeError as error:
+            raise ValueError("Snapshot config has unknown fields") from error
+        if saved_config != self.config:
             raise ValueError("Snapshot config does not match this trainer config")
         self.stage_index = int(state["stage_index"])
         self.visible_objectives = tuple(int(index) for index in state["visible_objectives"])
@@ -649,6 +882,19 @@ class HopperTrainer:
         self.augment_rng.bit_generator.state = copy.deepcopy(rng["augment"])
         self.noise_generator.set_state(rng["noise_generator"].clone())
         self.env.set_rng_state(rng["environment"])
+        paired = state.get("paired") or {}
+        self._paired_episode = int(paired.get("episode", 0))
+        self._paired_steps = int(paired.get("steps", 0))
+        self._paired_critic_updates = int(paired.get("critic_updates", 0))
+        self._paired_reward_updates = int(paired.get("reward_updates", 0))
+        self._paired_step_index = None
+        coverage = state.get("preference_coverage") or {}
+        self.preference_counts = {str(k): int(v) for k, v in coverage.get("counts", {}).items()}
+        sources = coverage.get("sources", {})
+        self.preference_source_counts = {
+            name: int(sources.get(name, 0)) for name in ("exact", "grid", "dirichlet")
+        }
+        self.fork_overrides = copy.deepcopy(state.get("fork_overrides", []))
         self.replay.clear()
         self._last_observation = None
         self._last_preference = None
@@ -663,14 +909,95 @@ class HopperTrainer:
         torch.save(self.snapshot_state(), target)
         return target
 
+    def apply_fork_overrides(self, **overrides) -> dict:
+        """Apply only explicitly declared fork overrides and record before/after.
+
+        Supported optimizer controls are ``critic_lr_factor`` and
+        ``reset_critic_adam``; protocol controls set the paired seed and
+        preference sampler.  All other model parameters, target networks,
+        actor/reward optimizers and RNG state remain untouched here.
+        """
+        unknown = set(overrides) - FORK_OVERRIDE_FIELDS
+        if unknown:
+            raise ValueError(f"undeclared fork overrides: {sorted(unknown)}")
+        before = self.config
+        values: dict = {}
+        record: dict = {"before": {}, "after": {}}
+        reset_critic = bool(overrides.get("reset_critic_adam", False))
+        if reset_critic:
+            record["reset_critic_adam"] = True
+        if "critic_lr_factor" in overrides:
+            factor = float(overrides["critic_lr_factor"])
+            if not np.isfinite(factor) or factor <= 0:
+                raise ValueError("critic_lr_factor must be positive and finite")
+            new_lr = float(before.critic_lr * factor)
+            values["critic_lr"] = new_lr
+            record["critic_lr_factor"] = factor
+            record["before"]["critic_lr"] = before.critic_lr
+            record["after"]["critic_lr"] = new_lr
+        for field_name in (
+            "paired_seed",
+            "preference_sampling",
+            "preference_exact_weight",
+            "preference_grid_weight",
+            "preference_dirichlet_weight",
+        ):
+            if field_name in overrides:
+                values[field_name] = overrides[field_name]
+                record["before"][field_name] = getattr(before, field_name)
+                record["after"][field_name] = overrides[field_name]
+        if not values and not reset_critic:
+            return record
+        candidate = replace(before, **values)
+        if candidate.paired_seed < -1:
+            raise ValueError("paired_seed must be -1 (disabled) or non-negative")
+        _validate_preference_config(candidate)
+        self.config = candidate
+        if "critic_lr" in values:
+            for group in self.critic_optimizer.param_groups:
+                group["lr"] = candidate.critic_lr
+        if reset_critic:
+            self.critic_optimizer = torch.optim.Adam(
+                list(self.q1.parameters()) + list(self.q2.parameters()),
+                lr=candidate.critic_lr,
+            )
+        if "paired_seed" in values:
+            self._paired_episode = 0
+            self._paired_steps = 0
+            self._paired_critic_updates = 0
+            self._paired_reward_updates = 0
+            self._paired_step_index = None
+        if any(
+            name in values
+            for name in (
+                "preference_sampling",
+                "preference_exact_weight",
+                "preference_grid_weight",
+                "preference_dirichlet_weight",
+            )
+        ):
+            self._reset_preference_coverage()
+        self.fork_overrides.append(record)
+        return record
+
     @classmethod
-    def from_snapshot(cls, path: str | Path, config: HopperTrainerConfig | None = None) -> "HopperTrainer":
+    def from_snapshot(
+        cls,
+        path: str | Path,
+        config: HopperTrainerConfig | None = None,
+        **overrides,
+    ) -> "HopperTrainer":
         state = torch.load(Path(path), map_location="cpu", weights_only=False)
+        saved_config = HopperTrainerConfig(**state["config"])
         loaded_config = config
         if loaded_config is None:
-            loaded_config = HopperTrainerConfig(**state["config"])
+            loaded_config = saved_config
+        if loaded_config != saved_config:
+            raise ValueError("Snapshot config does not match this trainer config")
         trainer = cls(loaded_config)
         trainer.load_snapshot_state(state)
+        if overrides:
+            trainer.apply_fork_overrides(**overrides)
         return trainer
 
     # ------------------------------------------------------------------ loop
@@ -700,8 +1027,13 @@ class HopperTrainer:
         while self.stats.env_steps < total_steps:
             observation = self._last_observation
             preference = self._last_preference
-            action = self.act(observation, preference, explore=True)
-            next_obs, rewards, terminated, truncated, _ = self.env.step(action)
+            if self.config.paired_seed >= 0:
+                self._paired_step_index = self._paired_steps
+            try:
+                action = self.act(observation, preference, explore=True)
+                next_obs, rewards, terminated, truncated, _ = self.env.step(action)
+            finally:
+                self._paired_step_index = None
             stored_rewards = mask_rewards(rewards, self.visible_objectives)
             self.replay.add(
                 observation,
@@ -712,7 +1044,13 @@ class HopperTrainer:
                 terminated,  # truncation is not a terminal bootstrapping state
                 preference,
             )
-            for _ in range(max(0, self.config.preference_augment)):
+            for copy_index in range(max(0, self.config.preference_augment)):
+                if self.config.paired_seed >= 0:
+                    augment_rng = self._paired_numpy(
+                        "augment", self._paired_steps * 1000 + copy_index
+                    )
+                else:
+                    augment_rng = self.augment_rng
                 self.replay.add(
                     observation,
                     action,
@@ -720,16 +1058,17 @@ class HopperTrainer:
                     self.visible_mask,
                     next_obs,
                     terminated,
-                    self.sample_preference(rng=self.augment_rng),
+                    self.sample_preference(rng=augment_rng),
                 )
+            if self.config.paired_seed >= 0:
+                self._paired_steps += 1
             self.stats.env_steps += 1
             episode_return += stored_rewards
             episode_steps += 1
 
             if terminated or truncated:
                 self.stats.episodes += 1
-                self._last_observation = self.env.reset()
-                self._last_preference = self.sample_preference()
+                self.reset_environment()
                 self._episode_return = episode_return.copy()
                 self._episode_steps = episode_steps
                 episode_return[:] = 0.0
@@ -772,4 +1111,5 @@ class HopperTrainer:
             "actor_q": self.stats.actor_q,
             "episode_return": getattr(self, "_episode_return", np.zeros(self.num_objectives)),
             "replay_size": len(self.replay),
+            "preference_coverage": self.preference_coverage(),
         }
