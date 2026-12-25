@@ -1,6 +1,6 @@
 # SPEC-025：Hopper 多目标持续学习的开发与试验关卡
 
-日期：2026-12-22。状态：**开发规格草案；未实现连续控制训练器，未启动本规格的训练**。读者：下一轮实现与实验接手者。
+2026-12-22 起草，2026-12-24 更新。**已实现连续控制训练器，seed 101 无刷新 D3 父历史已完成。** 下一轮按 [SPEC-026](026-hopper-plasticity-diagnosis.md) 先验证快照诊断与短程学习，再决定第 8 节的校准范围。D3 完整方法对照仍待开展。
 
 上位问题见[后续学习蓝图](../wiki/blue-print/cmorL-subsequent-learning.md)，动机见[Sutton 演讲阅读卡](../wiki/papers/sutton-robot-kindergarten.md)。本文把已有讨论收敛成有界的 Hopper 开发计划，不修改已完成 FTN 结果，也不代替原 CORE3 五阶段参照。
 
@@ -10,11 +10,11 @@
 
 后续学习改善、旧能力保持、长期年龄退化分别测量。350 万步的共同快照实验只筛查后续干预效果；它不能单独证明终身学习、长期预防有效或缓解已发生的年龄退化。后两项需更长历史和历史期方法对照。
 
-## 2. 当前实现与第一项工作
+## 2. 当前实现与实际执行顺序
 
-当前有 MuJoCo 资产、预览脚本和组件测速；没有已验收的 MO-Hopper wrapper、连续向量 actor-critic 训练入口、完整神经奖励补全与 Avalanche 在线控制 strategy。预览动作不是学到的策略，随机张量测速不是学习验证。
+已实现 [MO-Hopper 包装](../changelog/2026-12-22-hopper-wrapper-viewer.md)、[双 critic 与奖励补全](../changelog/2026-12-22-hopper-continuous-trainer.md)和[阶段快照](../changelog/2026-12-24-hopper-d3-history.md)。开发运行覆盖 D1 的 10k 链路和部分 D2 可学性探索。Hopper 使用项目直接循环，Avalanche 在线调度仍待验收。环境来源与迁移差异见 [CORE3 记录](../vendor/core3.md)。
 
-第一项工作是 MO-Hopper 包装及其验收测试，然后开发训练器。固定来源与迁移差异见[CORE3 记录](../vendor/core3.md)。不得直接把现代 Gymnasium 同名环境当作原 MO-Hopper 的数值等价实现。
+实际执行时先生成了 D3 的无刷新父历史，尚未完成 D2b 和 D3 的方法分叉。[实跑配置](../../configs/hopper-d3-history-s101.toml)采用两层各 256 单元、CPU 单线程、每 10 次 critic 更新一次 actor、随 actor 软更新、每条转移额外采样 3 个偏好。第 3 节保留早期候选值。后续恢复必须以父快照配置为准。[首轮复核](../changelog/2026-12-24-hopper-snapshot-diagnosis.md)发现估值和短拟合异常，因此先按 [SPEC-026](026-hopper-plasticity-diagnosis.md) 区分估值、优化和后续行为学习，再讨论 CBP 校准。
 
 ## 3. 配置候选与冻结规则
 
@@ -52,7 +52,7 @@
 - 未来目标的真实标签即使被替换，也不影响历史训练 batch／损失／更新；旧奖励模型只使用过去合法监督。
 - transition replay 的清空、任务索引、已遇集合、偏好范围在阶段边界正确变化。
 
-有限的物理 rollout 可检查数值和动作，不能代替奖励包装验收，更不能证明学习能力。此关尚未实施，不将此前组件测速记为已经通过。
+已有[包装与测试记录](../changelog/2026-12-22-hopper-wrapper-viewer.md)。完整验收还要逐项核对上述训练边界。有限的物理 rollout 和组件测速只说明数值与动作可检查。
 
 ### D1：10k 有界训练链路检查
 
@@ -60,7 +60,7 @@
 
 恢复测试从同一训练状态比较接下来的若干更新，并核对参数、优化器、随机流和任务位置。若环境中途状态恢复无法保证，明确只支持经过验证的 episode 边界恢复，不承诺任意时点精确续训。
 
-时间暂按此前规划估计为数分钟到十余分钟，加上初始化与调试；这是待实现后的估计，不是本轮已经测到的 RL 吞吐。
+[开发记录](../changelog/2026-12-22-hopper-continuous-trainer.md)中 D1 直接循环已完成 10k，耗时 58.7 秒，critic 更新 9,744 次，actor 更新 4,872 次。该结果只适用于当时的小配置，尚需单独验证 Avalanche 调度与耗时。
 
 ### D2：从头可学性和真实吞吐
 
