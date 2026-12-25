@@ -2,6 +2,14 @@
 
 记录实际完成内容、验证与限制；研究假设不是实验结果。
 
+- [2026-12-24：Hopper 同相位 3M 年龄扩展结果](2026-12-24-hopper-age3m-results.md)
+- [2026-12-24：Hopper 阶段 2 后同相位 3M 年龄扩展启动](2026-12-24-hopper-age3m-plan.md)
+- [2026-12-24：Hopper 阶段 2 H2／H3 干净协议 50k 年龄比较](2026-12-24-hopper-phase2-age-comparison.md)
+- [2026-12-24：Hopper 阶段 0 critic 重拟合、干净协议与阶段 1 校准](2026-12-24-hopper-phase0-phase1.md)
+- [2026-12-24：Hopper 首动作排序、行为复用剖面与短探针复核](2026-12-24-hopper-action-ranking.md)
+- [2026-12-24：Hopper 从零 energy/low 完成与 H2／H3 energy_jump 短分支](2026-12-24-hopper-branch-results.md)
+- [2026-12-24：Hopper 从零与接续训练的阶段对比、六篇论文和 SPEC-026 验证计划](2026-12-24-hopper-diagnosis-plan.md)
+- [2026-12-24：Hopper D3 同策略估值复核、快照短拟合与步幅敏感性](2026-12-24-hopper-snapshot-diagnosis.md)
 - [2026-12-24：神经科学启发补记与 Hopper 保持指标设计](2026-12-24-neurogenesis-inspiration.md)
 - [2026-12-24：Hopper 1.5M 多阶段历史启动与 EWC 质疑补记](2026-12-24-hopper-d3-history.md)
 - [2026-12-23：补入 EWC 与生长网络论文](2026-12-23-paper-caching-ewc-growing.md)

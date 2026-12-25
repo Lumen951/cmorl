@@ -44,7 +44,36 @@ uv run --locked python scripts/check_docs.py
 
 连续控制训练器入口是 `uv run --locked python scripts/hopper_train.py --config configs/hopper-d1-link.toml`（开发链路检查）或 `configs/hopper-d2-learn-forward-energy.toml`／`configs/hopper-d2-learn-jump-energy.toml`（各 100k 步可学性探索）。运行目录不能已存在；脚本写入 `tensorboard/`、`train/scalars.csv`、`evaluation/scalars.csv`、`live/actor.pt`、`snapshots/` 与 `summary.json`。`--eval-every` 与 `--eval-episodes` 控制确定性贪心评价，训练过程中查看窗口仍是 `.venv/bin/mjpython scripts/hopper_live_viewer.py --run-dir <run>`。
 
-多阶段历史在 `[run]` 写 `stages = ["forward_energy", "energy_low", "low_forward"]` 与 `stage_steps = 500000`（例如 `configs/hopper-d3-history-s101.toml`）。每阶段结束调用 `save_snapshot`，保存在线网络、目标网络、三个优化器、奖励模型、随机数状态与环境重置随机数；`snapshots/final.pt` 是最后一个阶段的快照。后续分支用单阶段配置加 `restore_snapshot = ".../final.pt"`，新阶段索引在快照阶段之后递增；`set_stage` 仍会清空 replay，并在阶段切换时重置环境开始新 episode。恢复要求 `[trainer]` 配置与快照完全一致，否则报错。
+多阶段历史在 `[run]` 写 `stages = ["forward_energy", "energy_low", "low_forward"]` 与 `stage_steps = 500000`（例如 `configs/hopper-d3-history-s101.toml`）。每阶段结束调用 `save_snapshot`，保存在线网络、目标网络、三个优化器、奖励模型、随机数状态与环境重置随机数；`snapshots/final.pt` 是最后一个阶段的快照。后续分支用单阶段配置加 `restore_snapshot = ".../final.pt"`，新阶段索引在快照阶段之后递增；`set_stage` 仍会清空 replay，并在阶段切换时重置环境开始新 episode。恢复要求 `[trainer]` 配置与快照完全一致，否则报错；恢复后的实验协议覆盖放在 `[run]` 或命令行，包括 `paired_seed`、`preference_sampling`／权重、`critic_lr_factor` 和 `reset_critic_adam`。覆盖值只允许这些声明字段，前后值写入 `fork_overrides`。`snapshot_every` 可每隔指定环境步保存一份带优化器状态的周期快照。
+
+## 只读复查 Hopper 三阶段快照
+
+仅使用来源可信且已完成的本地 D3 历史。脚本会校验三份阶段快照的哈希，但哈希不能证明文件来源可信。输出路径必须尚不存在，并位于原运行目录外。
+
+```sh
+uv run --locked python scripts/probe_hopper_snapshots.py --run runs/hopper-d3-history-s101 --out runs/example-hopper-probe-base
+uv run --locked python scripts/probe_hopper_snapshots.py --run runs/hopper-d3-history-s101 --out runs/example-hopper-probe-small --lr-factor 0.1
+```
+
+核对两份 `audit.json` 的输入面板哈希及 `episodes.csv` 的 112 局轨迹。每份 `probe.csv` 应有 84 条曲线，每条 8 个点，起始 `held_ratio` 为 1。学习率倍率只改变隔离副本。该脚本会重建评价面板，不支持直接跨历史配对，也不启动在线训练。详见[结果和复查口径](../changelog/2026-12-24-hopper-snapshot-diagnosis.md)及 [SPEC-026](../specs/026-hopper-plasticity-diagnosis.md)。
+
+[动作排序与复用复核](../../scripts/rank_hopper_actions.py)只换第一步动作，其余时刻统一执行所求偏好，并用同一初态重放不同持续时间的旧策略。它要求一个已有探针目录作参照，逐局核对基准轨迹与 `episodes.csv` 一致，输出目录须新建：
+
+```sh
+uv run --locked python -m scripts.rank_hopper_actions --history runs/hopper-d3-history-s101 \
+  --reference runs/hopper-d3-probe-lr1-20261224 --out runs/example-hopper-ranking
+```
+
+`summary.csv` 是真实终止局上的排序一致率，分母为 48 个动作对；`local.csv` 记录首动作附近 1% 位移的符号；`policies.csv` 是分段沿用旧策略的回报。全部为只读评价，没有梯度更新。结果见[首动作排序记录](../changelog/2026-12-24-hopper-action-ranking.md)。
+
+[离线 critic 重拟合](../../scripts/refit_hopper_critic.py)只读可信 D3 快照，在 9300～9309 面板上重拟合 Q1／Q2，再在 9310～9319 留出种子上检查终止校准、排序和局部斜率；输出目录须新建，最小示例：
+
+```sh
+uv run --locked python scripts/refit_hopper_critic.py --history runs/hopper-d3-history-s101 \
+  --out runs/example-hopper-refit --updates 8000 --batch-size 256
+```
+
+[固定面板评价](../../scripts/eval_hopper_fixed_panel.py)只读快照，默认使用独立种子 9300～9319，并可给多个命名策略比较；`--profile` 展开三对旧目标的 0～1 权重剖面。阶段 1 的 25k 与 50k 校准配置分别是 `configs/hopper-phase1-h2-energy-jump-25k.toml` 和 `configs/hopper-phase1-h2-energy-jump-50k.toml`，阶段 2 的 H3 配对配置是 `configs/hopper-phase2-h3-energy-jump-50k.toml`；阶段 2 之后的同相位 3M 续训使用 `configs/hopper-d3-age3m-s{4,5,6}-*.toml`，3M 新分支使用 `configs/hopper-age3m-energy-jump-50k-s101.toml`。3M 固定面板与比较用 `uv run --locked python scripts/analyze_hopper_phase2.py --panel <面板目录> --out <新目录> --baseline H3 --candidate A3M`；结果见[3M 结果记录](../changelog/2026-12-24-hopper-age3m-results.md)。阶段 2 比较用 `uv run --locked python scripts/analyze_hopper_phase2.py --panel <固定面板目录> --out <新目录>` 汇总两条分支；结果和隔离规则见[阶段 0／1 记录](../changelog/2026-12-24-hopper-phase0-phase1.md)与[阶段 2 记录](../changelog/2026-12-24-hopper-phase2-age-comparison.md)。
 
 ## FTN 训练前后的可塑性
 

@@ -2,7 +2,11 @@
 
 以中文记录文献分析、候选机制、反证条件与未定案设计；构想成熟后才转成开发规格。
 
-- [SPEC-025：Hopper 开发与试验关卡](../specs/025-hopper-continual-learning-pilot.md)：配置与验收、10k／100k 测试、CBP actor／critic 范围和效用记忆／成熟期校准、3.5M 方法批次及后续长程；校准预算单列，尚未启动。
+- [排除偏好选择后的 Hopper 可塑性复现准备](blue-print/hopper-plasticity-reproduction-plan.md) 先把 critic 排序、偏好覆盖和旧偏好保持问题分开，再建立年轻参照、任务顺序配对和多种子年龄比较；阶段 0A／0B、阶段 1 校准与阶段 2 H2／H3 50k 配对比较已执行，两条分支末点都过门槛，未观察到 H3 学习更慢；随后完成从 1.5M 到 3.0M 的同相位续训与 50k 分支，3.0M 分支过门槛但增量与末点更低，记为候选年龄相关学习变慢，见[阶段 0／1 记录](../changelog/2026-12-24-hopper-phase0-phase1.md)、[阶段 2 记录](../changelog/2026-12-24-hopper-phase2-age-comparison.md)与[3M 结果记录](../changelog/2026-12-24-hopper-age3m-results.md)。
+- [首动作排序与行为复用复核](../changelog/2026-12-24-hopper-action-ranking.md) 用 192 局纯评价发现 H3 的两个 critic 在新偏好下给出反向排序，而旧偏好策略在同一初态上所求得两项目标都更高；只借一步无效，整局沿用能跑满 500 步。机制解释见[偏好复用论文笔记](papers/preference-reuse-morl.md)。
+- [SPEC-026 后续学习验证](../specs/026-hopper-plasticity-diagnosis.md) 从[两条 energy/low 曲线](../changelog/2026-12-24-hopper-diagnosis-plan.md)出发，先查动作排序，再比较 H2 和 H3 学跳跃的速度与旧目标代价；首轮[从零对照与 25k 分支结果](../changelog/2026-12-24-hopper-branch-results.md)已完成；[阶段 0／1](../changelog/2026-12-24-hopper-phase0-phase1.md)补齐配对随机流、独立评价种子和 50k 冻结门槛，[阶段 2](../changelog/2026-12-24-hopper-phase2-age-comparison.md)完成 H2／H3 配对比较。实验依据见[六篇论文](papers/hopper-plasticity-diagnosis.md)。
+- [用 Hopper 快照判断可塑性](blue-print/hopper-snapshot-diagnosis.md) 讨论同策略 Q 核对、配对短拟合、学习率敏感性以及何时需要闭环验证，见[单种子结果](../changelog/2026-12-24-hopper-snapshot-diagnosis.md)。
+- [SPEC-025：Hopper 开发与试验关卡](../specs/025-hopper-continual-learning-pilot.md) 覆盖环境和训练验收、CBP 干预范围、效用记忆和成熟期校准。seed 101 无刷新 1.5M 父历史已完成，完整方法对照仍待验证。
 - [Sutton：机器人幼儿园演讲阅读卡](papers/sutton-robot-kindergarten.md)：官方演讲摘要的释义、长期经验学习的机器人问题与本项目边界，尚非完整论文综述。
 - [OpenAI Voyager 与 GPT 的持续学习证据核对](papers/openai-voyager-continual-learning.md)：2026-12-22 型号与开放范围快照、机器人反馈示例，以及持久执行、记忆、搜索和参数可塑性的区别。
 - [机器人后续学习的基准选择与本地预算](blue-print/robotics-forward-transfer-benchmark.md)：Sutton 机器人幼儿园的研究定位；CORE3 MO-Hopper 主实验、Continual World 外部检验、Ant 长期验证，以及 M5 组件测速和有条件耗时估计。
