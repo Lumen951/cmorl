@@ -1,6 +1,6 @@
 # 排除偏好选择后的 Hopper 可塑性复现准备
 
-2026-12-24。承接[快照诊断](hopper-snapshot-diagnosis.md)、[首轮分支结果](../../changelog/2026-12-24-hopper-branch-results.md)与[首动作排序](../../changelog/2026-12-24-hopper-action-ranking.md)。阶段 0A／0B、阶段 1 校准与阶段 2 的 H2／H3 配对年龄比较见文末“执行记录”、[阶段 0／1 记录](../../changelog/2026-12-24-hopper-phase0-phase1.md)与[阶段 2 记录](../../changelog/2026-12-24-hopper-phase2-age-comparison.md)。阶段 2 未检出年龄劣势后，已完成同一历史相位从 1.5M 到 3.0M 的续训和 50k 新分支，结果见[3M 结果记录](../../changelog/2026-12-24-hopper-age3m-results.md)。
+2026-12-24。承接[快照诊断](hopper-snapshot-diagnosis.md)、[首轮分支结果](../../changelog/2026-12-24-hopper-branch-results.md)与[首动作排序](../../changelog/2026-12-24-hopper-action-ranking.md)。阶段 0A／0B、阶段 1 校准与阶段 2 的 H2／H3 配对年龄比较见文末“执行记录”、[阶段 0／1 记录](../../changelog/2026-12-24-hopper-phase0-phase1.md)与[阶段 2 记录](../../changelog/2026-12-24-hopper-phase2-age-comparison.md)。阶段 2 未检出年龄劣势后，已完成同一历史相位从 1.5M 到 3.0M 的续训和 50k 新分支，结果见[3M 结果记录](../../changelog/2026-12-24-hopper-age3m-results.md)。随后已启动 seed 102 同顺序 3M 父历史与三个 50k 分支复现，见[seed 102 启动记录](../../changelog/2026-12-26-hopper-s102-replication-plan.md)。
 
 ## 目标与边界
 
@@ -170,3 +170,7 @@ Phase 1 用 H2 在干净协议下学习 `energy_jump`，先跑 25k，固定配�
 三段续训与 50k 分支全部完成并标记 `completed`。在相同 `low_forward` 末段、相同 50k 预算和固定面板 9300～9319 上，H3（1.5M）在 15k 首次通过 `energy_jump` 门槛，末点 jump +233.0、长度 500、高度 1.206；3.0M 分支在 40k 首次达标，末点 jump +127.9、长度 500、高度 1.188。3.0M 的 jump 增量 +544.3、每步梯形 AUC 208.9，低于 H3 的 +801.8、557.7；末点配对种子 20/20 都是 H3 更高。按预注册规则，这记录了 seed 101 同相位比较中的候选年龄相关学习变慢。
 
 这一结果仍有两个重要限制：3.0M 分支的初始行为只有 267.8 步而 H3 为 500 步；旧偏好分布也不同，3.0M 在 `energy_low`、`low_forward` 起点为 500 步，而 H3 在 `forward_energy` 起点为 500 步。因此不能把它写成参数可塑性下降的定论。下一步若要确认年龄归因，应先做 seed 102 复现或交换任务顺序，再考虑学习率、Adam 与 CBP；本轮不启动这些新运行。详细结果见[3M 结果记录](../../changelog/2026-12-24-hopper-age3m-results.md)。
+
+## 十、seed 102 同相位复现（2026-12-26 启动）
+
+seed 101 的 3M 结果出现候选年龄相关学习变慢后，按本计划与 SPEC-026 第 5 节先做独立种子复现，而不是直接进入学习率或 CBP 对照。已启动 seed 102 的六阶段 3.0M 父历史，阶段顺序重复两轮 `forward_energy → energy_low → low_forward`，使 1.5M 与 3.0M 都以 `low_forward` 结束。历史完成后将从 1M、1.5M、3.0M 快照分别运行 50k `energy_jump` 分支，沿用配对种子 20261224、偏好混合 0.4／0.4／0.2 与固定面板 9300～9319；主复现比较为 1.5M 对 3.0M，次要比较为 1M 对 1.5M。预注册判定和配置见[seed 102 启动记录](../../changelog/2026-12-26-hopper-s102-replication-plan.md)，结果尚未产生。

@@ -2,6 +2,7 @@
 
 记录实际完成内容、验证与限制；研究假设不是实验结果。
 
+- [2026-12-26：Hopper seed 102 同相位年龄复现启动](2026-12-26-hopper-s102-replication-plan.md)
 - [2026-12-24：Hopper 同相位 3M 年龄扩展结果](2026-12-24-hopper-age3m-results.md)
 - [2026-12-24：Hopper 阶段 2 后同相位 3M 年龄扩展启动](2026-12-24-hopper-age3m-plan.md)
 - [2026-12-24：Hopper 阶段 2 H2／H3 干净协议 50k 年龄比较](2026-12-24-hopper-phase2-age-comparison.md)
