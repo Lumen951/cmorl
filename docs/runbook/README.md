@@ -1,5 +1,7 @@
 # 研发与实验约定
 
+
+Windows 部署说明见[在 Windows 上部署 Hopper 训练](windows-deployment.md)。
 ## Identity / Boundary / Validation
 
 - Identity：根目录 [AGENTS](../../AGENTS.md) 与 [CLAUDE](../../CLAUDE.md) 内容完全一致，都是 ≤120 行的入口地图；采用仓库地图、快速命令、约定速查表、当前状态表四块结构。规格负责验收，wiki 承载构想，架构记录接口与选择。
