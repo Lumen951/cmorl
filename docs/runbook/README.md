@@ -48,6 +48,10 @@ uv run --locked python scripts/check_docs.py
 
 多阶段历史在 `[run]` 写 `stages = ["forward_energy", "energy_low", "low_forward"]` 与 `stage_steps = 500000`（例如 `configs/hopper-d3-history-s101.toml`）。每阶段结束调用 `save_snapshot`，保存在线网络、目标网络、三个优化器、奖励模型、随机数状态与环境重置随机数；`snapshots/final.pt` 是最后一个阶段的快照。后续分支用单阶段配置加 `restore_snapshot = ".../final.pt"`，新阶段索引在快照阶段之后递增；`set_stage` 仍会清空 replay，并在阶段切换时重置环境开始新 episode。恢复要求 `[trainer]` 配置与快照完全一致，否则报错；恢复后的实验协议覆盖放在 `[run]` 或命令行，包括 `paired_seed`、`preference_sampling`／权重、`critic_lr_factor` 和 `reset_critic_adam`。覆盖值只允许这些声明字段，前后值写入 `fork_overrides`。`snapshot_every` 可每隔指定环境步保存一份带优化器状态的周期快照。
 
+## 同相位 Hopper 技能调用评价
+
+按 [SPEC-027 交接手册](hopper-skill-reuse.md)先核验 101、102 的 12 个父快照，再用独立校准集和留出集比较同一 actor 的偏好调用。参数与外部成绩见[基线表](../wiki/mujoco-baselines.md)。
+
 ## 只读复查 Hopper 三阶段快照
 
 仅使用来源可信且已完成的本地 D3 历史。脚本会校验三份阶段快照的哈希，但哈希不能证明文件来源可信。输出路径必须尚不存在，并位于原运行目录外。
@@ -75,7 +79,7 @@ uv run --locked python scripts/refit_hopper_critic.py --history runs/hopper-d3-h
   --out runs/example-hopper-refit --updates 8000 --batch-size 256
 ```
 
-[固定面板评价](../../scripts/eval_hopper_fixed_panel.py)只读快照，默认使用独立种子 9300～9319，并可给多个命名策略比较；`--profile` 展开三对旧目标的 0～1 权重剖面。阶段 1 的 25k 与 50k 校准配置分别是 `configs/hopper-phase1-h2-energy-jump-25k.toml` 和 `configs/hopper-phase1-h2-energy-jump-50k.toml`，阶段 2 的 H3 配对配置是 `configs/hopper-phase2-h3-energy-jump-50k.toml`；阶段 2 之后的同相位 3M 续训使用 `configs/hopper-d3-age3m-s{4,5,6}-*.toml`，3M 新分支使用 `configs/hopper-age3m-energy-jump-50k-s101.toml`。3M 固定面板与比较用 `uv run --locked python scripts/analyze_hopper_phase2.py --panel <面板目录> --out <新目录> --baseline H3 --candidate A3M`；结果见[3M 结果记录](../changelog/2026-12-24-hopper-age3m-results.md)。seed 102 复现使用 `configs/hopper-d3-age3m-history-s102.toml` 与 `configs/hopper-s102-{1m,1p5m,3m}-energy-jump-50k.toml`，记录见[seed 102 启动记录](../changelog/2026-12-26-hopper-s102-replication-plan.md)。阶段 2 比较用 `uv run --locked python scripts/analyze_hopper_phase2.py --panel <固定面板目录> --out <新目录>` 汇总两条分支；结果和隔离规则见[阶段 0／1 记录](../changelog/2026-12-24-hopper-phase0-phase1.md)与[阶段 2 记录](../changelog/2026-12-24-hopper-phase2-age-comparison.md)。
+[固定面板评价](../../scripts/eval_hopper_fixed_panel.py)只读快照，默认使用独立种子 9300～9319，并可给多个命名策略比较；`--profile` 展开三对旧目标的 0～1 权重剖面。阶段 1 的 25k 与 50k 校准配置分别是 `configs/hopper-phase1-h2-energy-jump-25k.toml` 和 `configs/hopper-phase1-h2-energy-jump-50k.toml`，阶段 2 的 H3 配对配置是 `configs/hopper-phase2-h3-energy-jump-50k.toml`；阶段 2 之后的同相位 3M 续训使用 `configs/hopper-d3-age3m-s{4,5,6}-*.toml`，3M 新分支使用 `configs/hopper-age3m-energy-jump-50k-s101.toml`。3M 固定面板与比较用 `uv run --locked python scripts/analyze_hopper_phase2.py --panel <面板目录> --out <新目录> --baseline H3 --candidate A3M`；结果见[3M 结果记录](../changelog/2026-12-24-hopper-age3m-results.md)。seed 102 复现使用 `configs/hopper-d3-age3m-history-s102.toml` 与 `configs/hopper-s102-{1m,1p5m,3m}-energy-jump-50k.toml`，记录见[seed 102 启动记录](../changelog/2026-12-26-hopper-s102-replication-plan.md)与[结果记录](../changelog/2026-12-26-hopper-s102-results.md)。阶段 2 比较用 `uv run --locked python scripts/analyze_hopper_phase2.py --panel <固定面板目录> --out <新目录>` 汇总两条分支；结果和隔离规则见[阶段 0／1 记录](../changelog/2026-12-24-hopper-phase0-phase1.md)与[阶段 2 记录](../changelog/2026-12-24-hopper-phase2-age-comparison.md)。
 
 ## FTN 训练前后的可塑性
 

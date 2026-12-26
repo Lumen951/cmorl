@@ -2,7 +2,11 @@
 
 以中文记录文献分析、候选机制、反证条件与未定案设计；构想成熟后才转成开发规格。
 
-- [排除偏好选择后的 Hopper 可塑性复现准备](blue-print/hopper-plasticity-reproduction-plan.md) 先把 critic 排序、偏好覆盖和旧偏好保持问题分开，再建立年轻参照、任务顺序配对和多种子年龄比较；阶段 0A／0B、阶段 1 校准与阶段 2 H2／H3 50k 配对比较已执行，两条分支末点都过门槛，未观察到 H3 学习更慢；随后完成从 1.5M 到 3.0M 的同相位续训与 50k 分支，3.0M 分支过门槛但增量与末点更低，记为候选年龄相关学习变慢，见[阶段 0／1 记录](../changelog/2026-12-24-hopper-phase0-phase1.md)、[阶段 2 记录](../changelog/2026-12-24-hopper-phase2-age-comparison.md)与[3M 结果记录](../changelog/2026-12-24-hopper-age3m-results.md)；随后已启动 seed 102 同相位 3M 复现，见[seed 102 启动记录](../changelog/2026-12-26-hopper-s102-replication-plan.md)。
+- [MuJoCo 基线与基础训练参数](mujoco-baselines.md) 汇总 11 项任务的单权重均分、各档预算、1M 多种子结果及 SAC、TD3、本地 D3 设置。
+- [持续学习中的技能调用](blue-print/mujoco-skill-reuse-plan.md) 讨论同一网络能否保留更多技能却更难按要求调用。实验按 [SPEC-027](../specs/027-mujoco-skill-reuse.md) 分阶段推进，执行见[交接手册](../runbook/hopper-skill-reuse.md)。
+- [Hopper 的运动能力、偏好复用与投稿选择](blue-print/hopper-v5-comparison-and-venues.md) 核对外部均分，实测跨环境迁移和触地行为，并列出后续实验与投稿窗口。
+
+- [排除偏好选择后的 Hopper 可塑性复现准备](blue-print/hopper-plasticity-reproduction-plan.md) 先把 critic 排序、偏好覆盖和旧偏好保持问题分开，再建立年轻参照、任务顺序配对和多种子年龄比较；阶段 0A／0B、阶段 1 校准与阶段 2 H2／H3 50k 配对比较已执行，两条分支末点都过门槛，未观察到 H3 学习更慢；随后完成从 1.5M 到 3.0M 的同相位续训与 50k 分支，3.0M 分支过门槛但增量与末点更低，记为候选年龄相关学习变慢，见[阶段 0／1 记录](../changelog/2026-12-24-hopper-phase0-phase1.md)、[阶段 2 记录](../changelog/2026-12-24-hopper-phase2-age-comparison.md)与[3M 结果记录](../changelog/2026-12-24-hopper-age3m-results.md)；随后完成 seed 102 同相位 3M 复现，3.0M 的增量 AUC 与末点仍更低但首次达标时间未复现，见[seed 102 结果记录](../changelog/2026-12-26-hopper-s102-results.md)。
 - [首动作排序与行为复用复核](../changelog/2026-12-24-hopper-action-ranking.md) 用 192 局纯评价发现 H3 的两个 critic 在新偏好下给出反向排序，而旧偏好策略在同一初态上所求得两项目标都更高；只借一步无效，整局沿用能跑满 500 步。机制解释见[偏好复用论文笔记](papers/preference-reuse-morl.md)。
 - [SPEC-026 后续学习验证](../specs/026-hopper-plasticity-diagnosis.md) 从[两条 energy/low 曲线](../changelog/2026-12-24-hopper-diagnosis-plan.md)出发，先查动作排序，再比较 H2 和 H3 学跳跃的速度与旧目标代价；首轮[从零对照与 25k 分支结果](../changelog/2026-12-24-hopper-branch-results.md)已完成；[阶段 0／1](../changelog/2026-12-24-hopper-phase0-phase1.md)补齐配对随机流、独立评价种子和 50k 冻结门槛，[阶段 2](../changelog/2026-12-24-hopper-phase2-age-comparison.md)完成 H2／H3 配对比较。实验依据见[六篇论文](papers/hopper-plasticity-diagnosis.md)。
 - [用 Hopper 快照判断可塑性](blue-print/hopper-snapshot-diagnosis.md) 讨论同策略 Q 核对、配对短拟合、学习率敏感性以及何时需要闭环验证，见[单种子结果](../changelog/2026-12-24-hopper-snapshot-diagnosis.md)。

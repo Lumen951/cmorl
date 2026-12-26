@@ -58,7 +58,9 @@
 
 [在线入口](../../scripts/hopper_train.py)按阶段调用 [HopperTrainer](../../src/cmorl/hopper_trainer.py)。训练器对真实奖励做可见性过滤后写入 replay，采样后才补全已遇的旧目标。双 critic 按偏好比较两个目标网络的标量值，选较低者的整个向量构造 TD 目标。actor 只用在线 Q1 更新。阶段切换清空 replay，重建奖励优化器，延续 actor 和 critic 的优化器与计数。快照恢复从新回合开始。
 
-[快照探针](../../scripts/probe_hopper_snapshots.py)另开评价环境保存完整真实奖励，只从状态动作构建辅助拟合输入。Q1 副本用固定合成增量学习，结果只写到独立目录。D3 在线训练与这次副本拟合均未使用 Avalanche。训练器的干净协议分叉支持显式字段覆盖、按本地回合／环境步／更新号派生的配对随机流、可配置偏好混合与覆盖计数；[离线 critic 重拟合](../../scripts/refit_hopper_critic.py)和[固定面板评价](../../scripts/eval_hopper_fixed_panel.py)都只读快照并写独立目录。配对分叉和在线调度细节见 [SPEC-026](../specs/026-hopper-plasticity-diagnosis.md)、[阶段 0／1 记录](../changelog/2026-12-24-hopper-phase0-phase1.md)、[阶段 2 记录](../changelog/2026-12-24-hopper-phase2-age-comparison.md)、[3M 结果记录](../changelog/2026-12-24-hopper-age3m-results.md)与[seed 102 启动记录](../changelog/2026-12-26-hopper-s102-replication-plan.md)。
+[快照探针](../../scripts/probe_hopper_snapshots.py)另开评价环境保存完整真实奖励，只从状态动作构建辅助拟合输入。Q1 副本用固定合成增量学习，结果只写到独立目录。D3 在线训练与这次副本拟合均未使用 Avalanche。训练器的干净协议分叉支持显式字段覆盖、按本地回合／环境步／更新号派生的配对随机流、可配置偏好混合与覆盖计数；[离线 critic 重拟合](../../scripts/refit_hopper_critic.py)和[固定面板评价](../../scripts/eval_hopper_fixed_panel.py)都只读快照并写独立目录。配对分叉和在线调度细节见 [SPEC-026](../specs/026-hopper-plasticity-diagnosis.md)、[阶段 0／1 记录](../changelog/2026-12-24-hopper-phase0-phase1.md)、[阶段 2 记录](../changelog/2026-12-24-hopper-phase2-age-comparison.md)、[3M 结果记录](../changelog/2026-12-24-hopper-age3m-results.md)与 [seed 102 结果记录](../changelog/2026-12-26-hopper-s102-results.md)。
+
+[SPEC-027 只读评价](../../scripts/eval_hopper_skill_reuse.py)复用已有快照校验、无探索 rollout 和偏好网格。在同相位的两份父快照之间先取已遇目标交集，再分别评价两个冻结 actor。校准初态只决定候选，留出初态只用于计分。逐局真实回报、运动代理量与年龄差值写入独立目录，训练 replay 和优化器不接收评价数据。字段见[交接手册](../runbook/hopper-skill-reuse.md)。
 
 ## 重置和扩展的实现风险
 

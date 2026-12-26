@@ -2,6 +2,9 @@
 
 记录实际完成内容、验证与限制；研究假设不是实验结果。
 
+- [2026-12-26：MuJoCo 基线、分阶段计划与冻结快照评价](2026-12-26-mujoco-skill-reuse.md) 已完成 12 个父快照预检，Phase 1 评价待执行。
+- [2026-12-26：Hopper 冻结策略迁移与触地复查](2026-12-26-hopper-v5-transfer.md)
+- [2026-12-26：Hopper seed 102 同相位年龄复现结果](2026-12-26-hopper-s102-results.md)
 - [2026-12-26：Hopper seed 102 同相位年龄复现启动](2026-12-26-hopper-s102-replication-plan.md)
 - [2026-12-24：Hopper 同相位 3M 年龄扩展结果](2026-12-24-hopper-age3m-results.md)
 - [2026-12-24：Hopper 阶段 2 后同相位 3M 年龄扩展启动](2026-12-24-hopper-age3m-plan.md)
