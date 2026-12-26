@@ -16,4 +16,8 @@
 
 ## 运行位置
 
-父历史写入 `runs/hopper-d3-age3m-history-s102`，三个分支分别写入 `runs/hopper-s102-1m-energy-jump-50k`、`runs/hopper-s102-1p5m-energy-jump-50k` 与 `runs/hopper-s102-3m-energy-jump-50k`。四个运行都会保存配置解析、manifest、训练标量、检查和摘要；完成后用固定面板脚本评价 11 个检查点，再用分析脚本分别比较 1M 对 1.5M 与 1.5M 对 3.0M。当前只启动运行，结果尚未产生。
+父历史写入 `runs/hopper-d3-age3m-history-s102`，三个分支分别写入 `runs/hopper-s102-1m-energy-jump-50k`、`runs/hopper-s102-1p5m-energy-jump-50k` 与 `runs/hopper-s102-3m-energy-jump-50k`。四个运行都会保存配置解析、manifest、训练标量、检查和摘要；完成后用固定面板脚本评价 11 个检查点，再用分析脚本分别比较 1M 对 1.5M 与 1.5M 对 3.0M。
+
+## 完成情况
+
+父历史和三个分支都已完成，固定面板与比较表也已生成。完整结果、配对种子差异、旧偏好表与限制见 [seed 102 结果记录](2026-12-26-hopper-s102-results.md)。

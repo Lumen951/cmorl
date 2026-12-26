@@ -1,6 +1,6 @@
 # 排除偏好选择后的 Hopper 可塑性复现准备
 
-2026-12-24。承接[快照诊断](hopper-snapshot-diagnosis.md)、[首轮分支结果](../../changelog/2026-12-24-hopper-branch-results.md)与[首动作排序](../../changelog/2026-12-24-hopper-action-ranking.md)。阶段 0A／0B、阶段 1 校准与阶段 2 的 H2／H3 配对年龄比较见文末“执行记录”、[阶段 0／1 记录](../../changelog/2026-12-24-hopper-phase0-phase1.md)与[阶段 2 记录](../../changelog/2026-12-24-hopper-phase2-age-comparison.md)。阶段 2 未检出年龄劣势后，已完成同一历史相位从 1.5M 到 3.0M 的续训和 50k 新分支，结果见[3M 结果记录](../../changelog/2026-12-24-hopper-age3m-results.md)。随后已启动 seed 102 同顺序 3M 父历史与三个 50k 分支复现，见[seed 102 启动记录](../../changelog/2026-12-26-hopper-s102-replication-plan.md)。
+2026-12-24。承接[快照诊断](hopper-snapshot-diagnosis.md)、[首轮分支结果](../../changelog/2026-12-24-hopper-branch-results.md)与[首动作排序](../../changelog/2026-12-24-hopper-action-ranking.md)。阶段 0A／0B、阶段 1 校准与阶段 2 的 H2／H3 配对年龄比较见文末“执行记录”、[阶段 0／1 记录](../../changelog/2026-12-24-hopper-phase0-phase1.md)与[阶段 2 记录](../../changelog/2026-12-24-hopper-phase2-age-comparison.md)。阶段 2 未检出年龄劣势后，已完成同一历史相位从 1.5M 到 3.0M 的续训和 50k 新分支，结果见[3M 结果记录](../../changelog/2026-12-24-hopper-age3m-results.md)。随后完成 seed 102 同顺序 3M 父历史与三个 50k 分支复现，3.0M 的增量 AUC 与末点仍更低，但首次达标时间未复现，见[seed 102 结果记录](../../changelog/2026-12-26-hopper-s102-results.md)。
 
 ## 目标与边界
 
@@ -173,4 +173,10 @@ Phase 1 用 H2 在干净协议下学习 `energy_jump`，先跑 25k，固定配�
 
 ## 十、seed 102 同相位复现（2026-12-26 启动）
 
-seed 101 的 3M 结果出现候选年龄相关学习变慢后，按本计划与 SPEC-026 第 5 节先做独立种子复现，而不是直接进入学习率或 CBP 对照。已启动 seed 102 的六阶段 3.0M 父历史，阶段顺序重复两轮 `forward_energy → energy_low → low_forward`，使 1.5M 与 3.0M 都以 `low_forward` 结束。历史完成后将从 1M、1.5M、3.0M 快照分别运行 50k `energy_jump` 分支，沿用配对种子 20261224、偏好混合 0.4／0.4／0.2 与固定面板 9300～9319；主复现比较为 1.5M 对 3.0M，次要比较为 1M 对 1.5M。预注册判定和配置见[seed 102 启动记录](../../changelog/2026-12-26-hopper-s102-replication-plan.md)，结果尚未产生。
+seed 101 的 3M 结果出现候选年龄相关学习变慢后，按本计划与 SPEC-026 第 5 节先做独立种子复现，而不是直接进入学习率或 CBP 对照。已启动 seed 102 的六阶段 3.0M 父历史，阶段顺序重复两轮 `forward_energy → energy_low → low_forward`，使 1.5M 与 3.0M 都以 `low_forward` 结束。历史完成后将从 1M、1.5M、3.0M 快照分别运行 50k `energy_jump` 分支，沿用配对种子 20261224、偏好混合 0.4／0.4／0.2 与固定面板 9300～9319；主复现比较为 1.5M 对 3.0M，次要比较为 1M 对 1.5M。预注册判定和配置见[seed 102 启动记录](../../changelog/2026-12-26-hopper-s102-replication-plan.md)；运行与结果见第十一节。
+
+## 十一、seed 102 同相位复现的结果
+
+seed 102 的六阶段 3.0M 父历史和三个 50k 分支都已完成，两个固定面板各评价 2,200 局。主比较中 1.5M 与 3.0M 都通过 `energy_jump` 冻结门槛：1.5M 在 20k 首次达标后保持稳定，末点 jump +157.5、增量 +661.1、AUC 461.9；3.0M 在 5k 短暂达标后多次回落，末点 jump +34.0、增量 +517.2、AUC 366.4，末点配对种子 20／20 是 1.5M 更高。按预注册规则，3.0M 的 AUC 与末点更低，可记为跨两个同顺序种子的候选年龄相关学习变慢；但首次达标更晚没有复现，seed 102 表现为早期达标后失稳和末点更低。
+
+次要比较中，1.5M 比 1M 略快、略好，没有出现 1M 到 1.5M 的年龄劣势，不过两者最近结束的阶段不同。三条分支的 `forward_energy` 长度都保持 500，其他旧偏好的长度和 low 回报随分支起点不同而变化。起点长度差异在两个种子间方向相反，但两轮 3.0M 的末点都更低；这削弱了单用起点长度解释差异的说法，仍不能证明参数可塑性下降。下一步若继续排查，按 SPEC-026 第 5 节先做 critic 学习率 3e-5 与 Adam 重置对照，再决定是否进入 CBP。详细结果见[seed 102 结果记录](../../changelog/2026-12-26-hopper-s102-results.md)。
