@@ -43,6 +43,8 @@
 
 ## 论文定位与投稿窗口
 
+**2026-12-27 决策更新：用户选择优先 CCF-A，以 NeurIPS 2027 主会为主要目标。** 下表保留前一次时间窗口核查，其中 ECML PKDD 的「近期首选」仅代表当时建议，不再是当前投稿优先级。新的内部节点与研究证据要求见[NeurIPS 2027 准备](neurips-2027-plan.md)，近期录用论文见[文献地图](../papers/continual-learning-ccfa-2025-2026.md)。
+
 建议主问题为「持续多目标控制中，如何区分已有行为未被调用、旧行为退化和新行为学习变慢？」[CORe3（IJCAI 2024）](https://www.ijcai.org/proceedings/2024/490)研究缺失奖励与旧目标保持，[PCRL（ICML 2025）](https://proceedings.mlr.press/v267/yang25ax.html)研究偏好控制。可检验的贡献是用低成本诊断提前预测哪类干预对后续学习有效。需要在未参与开发的种子或任务上验证预测，并比较直接微调、简单偏好覆盖和优化器对照。
 
 以下日期核于 2026-12-26，参照 [CCFDDL 数据](https://ccfddl.com/conference/allconf.json) 和 [CCF 第七版发布页](https://www.ccf.org.cn/Academic_Evaluation/By_category/2026-03-31/870181.shtml)。会议日期以官网为准，摘要与全文日期均为 2027 年 AoE。

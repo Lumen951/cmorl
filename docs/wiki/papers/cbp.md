@@ -6,6 +6,8 @@
 
 阅读状态：定向核查主要实验、方法与边界；未复现论文实验。优先阅读主图 1–4、Methods 中的 continual backpropagation 和 RL 分析，以及 Extended Data 的方法比较。
 
+针对 Hopper 925k，先读[性能悬崖与旧技能保护](hopper-cliffs-and-stability-gap.md)。这次要分清两件事：一次刷新会不会破坏已经掌握的动作，以及它能否让网络更快学会新要求。两者的验证顺序见[保持诊断计划](../blue-print/hopper-925k-retention-plan.md)。
+
 ## 问题与证据
 
 作者研究长期训练以后，网络学习当前或新任务的能力是否下降。Continual ImageNet 使用长序列二分类任务；类别增量 CIFAR-100 比较持续训练与在相同当前类别上重新训练的网络；Ant 实验还考察变化和固定摩擦条件下的长期训练。
@@ -29,6 +31,12 @@ Continual Backpropagation 在常规反向传播之外，持续替换少量成熟
 上述 Methods 还说明 policy 和 value 是分开的 2×256 网络，但本轮所读段落没有明确逐网列出 CBP 的操作范围。不能据这些文字认定 critic-only 或 actor＋critic 已是论文的已核验实现范围，仍需固定作者代码核查。Table 5 的 Adam epsilon 经页面图像复核为 **1e-8**。
 
 原文数值应作为 Hopper 的来源参照，而不是直接等同于 CORE3／TD3 的最优配置。PPO 与 TD3 的更新时钟不同，目标网络和局部 Adam 切片也需项目约定。SPEC-025 中 C2 的成熟期 10,000 必须保留为开发参照；C0 的 1,000 是项目工程起点，年龄校正也是项目声明的选择，不据参数相近声称完整 Nature 复现。
+
+## 2026-12-28：官方 MuJoCo 代码补查
+
+已在固定版本 `3138c5556859e0e2918d40f113b40699b6575cfa` 核对 PPO 与 GnT 调用路径，补全此前未确认的范围：每次 minibatch 优化后，CBP 同时处理策略均值网络与价值网络的隐层；不替换 log_std 和输出单元。成熟期 10000 计优化步，2048 环境步对应 160 次更新，首次具备资格约在第 63 个 rollout。
+
+代码默认用普通 Adam，而 GnT 的 moments／step 清零分支仅对 AdamGnT 开启；因此不能把“重置 Adam 状态”写成这条官方 PPO 路径的默认行为。实际效果、Hopper／Ant 的预算、轻 L2 与 tuned Adam 的共同条件，以及源码与图注的差异见[逐项核查](rl-instability-and-cbp-mujoco.md)。本项目切片重置继续作为独立实现约定，不称完全复现。
 
 ## 与旧目标保持的关系
 
