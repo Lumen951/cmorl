@@ -1,6 +1,62 @@
-# 交接手册 · 冻结 Hopper 快照评价
+# 交接手册 · Hopper 快照评价与运动校准
 
-本页只执行 [SPEC-027](../specs/027-mujoco-skill-reuse.md) Phase 0 输入检查与 Phase 1 只读评价。它们与 [SPEC-026](../specs/026-hopper-plasticity-diagnosis.md) 的同名阶段独立。无需重训父历史，无需加载 `energy_jump` 分支。后续 Phase 2～4 需另行开发和冻结，当前命令不启动这些任务。
+[SPEC-027](../specs/027-mujoco-skill-reuse.md) 的 Phase 0 输入检查与 Phase 1 只读评价独立于 [SPEC-026](../specs/026-hopper-plasticity-diagnosis.md)。标准环境的 [Phase 2A 已单独完成](../changelog/2026-12-27-hopper-v5-phase2a-results.md)。原生环境的 Phase 2B 已完成但[未通过验收](../changelog/2026-12-27-hopper-phase2b-results.md)，2C～4 未启动。
+
+## Phase 2B：检查进度与复算
+
+先读[开发协议](../changelog/2026-12-27-hopper-phase2b-protocol.md)。五条训练使用根项目环境，从零开始，不加载已有历史。每个目录的 `manifest.json` 记录状态、进度与最近开发评价。若长时间未更新，先核对进程，不要仅凭 running 判定存活。每 5k 查看 `train/scalars.csv`；每 25k 查看 `evaluation/dev_curve.csv` 和逐局记录，其中 C 的成功数尚未计入降高条件。
+
+在五个 manifest 均为 completed 后执行以下只读复算。分析目录必须尚不存在。
+
+```sh
+uv run --locked python scripts/analyze_hopper_phase2b.py \
+  --run A=runs/hopper-phase2b-expert-a-s202-20261227 \
+  --run B=runs/hopper-phase2b-expert-b-s202-20261227 \
+  --run C=runs/hopper-phase2b-expert-c-s202-20261227 \
+  --run J=runs/hopper-phase2b-expert-j-s202-20261227 \
+  --run shared=runs/hopper-phase2b-shared-s202-20261227 \
+  --output runs/hopper-phase2b-analysis-s202-20261227
+```
+
+五种训练完成后，先看 `acceptance_checks.csv` 和 `summary.json`，再用 `dev_curve.csv` 核对最后三个不同检查点。最终结果见[Phase 2B 结果](../changelog/2026-12-27-hopper-phase2b-results.md)及其失稳分析。只有获准重训时才使用 [Phase 2B 训练入口](../../scripts/hopper_phase2b.py)，用 `--config` 指向对应 TOML，并用 `--out` 指向新目录。不得覆盖历史或直接将 2B 快照用于年龄比较。
+
+## Phase 2B 的 925k 只读诊断
+
+[R1a 结果和图表](../changelog/2026-12-28-hopper-925k-r1a.md)已包含全部 3,360 局。通常只需重算配对表和图片，下面的命令不加载权重，也不启动环境。两个入口的输出都须是 `runs/` 直属的新目录。
+
+```sh
+uv run --locked python -m scripts.plot_hopper_925k \
+  --source runs/hopper-925k-r1a-20261228 --output runs/example-hopper-925k-figures
+```
+
+先核对 `audit.json` 和四份数据的 SHA-256，再查看 `paired.csv`。`lost` 只数 925k 成功而候选失败的初态，`gained` 反过来。姿态均值只用双方在该时刻都还存活的样本，分母在对应的 `_n` 列。`reference.npz` 只能用于评价。
+
+如需另行复现实验，`uv run --locked python -m scripts.probe_hopper_925k --output runs/example-hopper-925k-probe` 会重新消耗完整评价预算。它固定读取 `runs/hopper-phase2b-shared-s202-20261227/`，检查来源、版本、XML、奖励、快照及开发初态。若本地有 `runs/hopper-925k-probe-20261228/`，还会核对旧脚本和重叠逐局记录。先检查 288 局端点，再开始扰动。若核验失败，保留现场并查明差异，不改哈希或覆盖原目录。不要直接执行旧目录的脚本。
+
+## Phase 2B：完整曲线与快照动画
+
+[已生成的图表、动画和解释](../changelog/2026-12-28-hopper-phase2b-visual-diagnosis.md)位于 `runs/hopper-phase2b-visual-analysis-20261228-v2/`；优先查看已有产物。如需独立复算，可在根项目环境运行：
+
+```sh
+uv run --locked python -m scripts.visualize_hopper_phase2b \
+  --output runs/example-phase2b-visual-analysis --render
+```
+
+输出必须为 runs 下新的直接子目录。脚本只读五条已完成的 seed 202 运行，核验 manifest 所列产物与源码、XML 和相关版本；不构造训练器或调用优化器。默认总有 336 局 Q 检查，`--render` 再重放 25 局；分别新增 79,444 和 7,104 个评价控制步，零训练更新。动画固定初态 10000，按七个已存时点展示 ABC，提前终止后冻结并标注；它不是训练过程原始录像。
+
+`critic-check.csv` 保存逐局 Q1／Q2 与自身在线策略的折扣回报，`shared-gates.csv` 才应用跨请求速度／降高门槛。TimeLimit 截断有尾项口径差异，详见记录。现有快照不含 replay，不能用于无损续训；原 manifest 对传递源码的覆盖也不完整，新增 provenance 只记录当前指纹，不补造原记录。
+
+## 观看标准 SAC 的已有模型
+
+标准基线权重使用独立 baseline 环境；不要用原生 MO-Hopper viewer 加载。已生成的动画与限制见[配置与预览记录](../changelog/2026-12-27-hopper-config-and-preview.md)。在仓库根目录可用以下命令生成最佳与末点的配对 GIF，目标目录必须尚不存在：
+
+```sh
+uv run --locked --project baselines/hopper-v5 python baselines/hopper-v5/preview.py \
+  --algo sac --run runs/hopper-v5-p2a-sac-s201-20261227 \
+  --seed 12100 --out runs/example-hopper-sac-preview
+```
+
+仅重放既有模型，无梯度更新。终止后对应画面冻结并标注，不自动重置；输出 GIF、静帧和逐局校验摘要。这是离屏预览，不会启动长期训练或留下交互式窗口。
 
 ## 可直接交给执行窗口的说明
 
@@ -33,7 +89,7 @@ uv run --locked python -m scripts.eval_hopper_skill_reuse --check-only
 
 ## 第二步由执行窗口启动一次评价
 
-首批评价已使用 `runs/hopper-skill-reuse-p1-20261226`。如需复核，先读已有输出。只有在需要独立重跑时才执行下面的命令，并将 `replicate-01` 换成未使用的后缀。
+[首批评价](../changelog/2026-12-27-hopper-skill-reuse-p1.md)已完成，使用 `runs/hopper-skill-reuse-p1-20261226`。如需复核，先读已有输出。只有在需要独立重跑时才执行下面的命令，并将 `replicate-01` 换成未使用的后缀。
 
 ```sh
 uv run --locked python -m scripts.eval_hopper_skill_reuse --out runs/hopper-skill-reuse-p1-20261226-replicate-01

@@ -2,6 +2,12 @@
 
 当前通过 uv 安装 Avalanche 及其研究依赖；FTN 官方数据显式下载到忽略的运行目录，仅作为数据解析，未复制到项目源码。选择性同步源码时保留来源、版本/commit、许可证、引入目的、修改范围与复现命令。
 
+## SPEC-027 Phase 2A 标准控制基线
+
+[独立 uv 项目](../../baselines/hopper-v5/pyproject.toml)只用于标准 Hopper-v5 的单任务开发校准。已通过 uv add 在独立环境安装并生成 [uv.lock](../../baselines/hopper-v5/uv.lock)；标准 MuJoCo 环境还补齐 `imageio`。按 Farama 的[依赖声明](https://github.com/Farama-Foundation/minari-dataset-generation-scripts/blob/a8b7c7736451d422c46843876dccc0e078ec922b/scripts/mujoco/requirements.txt)引入 [Stable-Baselines3 2.4.1](https://pypi.org/project/stable-baselines3/2.4.1/)（MIT，SAC、TD3）、[Gymnasium 1.0.0](https://pypi.org/project/gymnasium/1.0.0/)（MIT，标准环境）与 [MuJoCo 3.1.5](https://pypi.org/project/mujoco/3.1.5/)（Apache-2.0，动力学）。沿用本项目的 Torch 2.5.1 与 NumPy 1.26.4。使用包内的标准 Hopper 模型，不下载外部权重。
+
+参数来自 [Farama SAC](https://github.com/Farama-Foundation/minari-dataset-generation-scripts/blob/a8b7c7736451d422c46843876dccc0e078ec922b/scripts/mujoco/train.py) 和 [RL Zoo TD3](https://github.com/DLR-RM/rl-baselines3-zoo/blob/d802099afb5ad62f75a0336e922416316162c07c/hyperparams/td3.yml)，只查阅配置，不复制或执行外部脚本。TD3 由 v4 移植到 v5。复现依赖用 `uv sync --locked --project baselines/hopper-v5`，不改变根项目环境。标准单任务不接入持续学习调度，Phase 3 仍需验证 Avalanche。
+
 ## Avalanche 依赖记录
 
 - 分发：`avalanche-lib==0.6.0`；导入：`avalanche`；许可证：MIT（PyPI classifier 与源码声明）。
@@ -33,6 +39,10 @@ CORE3 已核对阶段 replay、目标序列与奖励模型默认冻结规则；�
 [机器人 benchmark 与本地预算](../wiki/blue-print/robotics-forward-transfer-benchmark.md)登记 Sutton 的 RISEx／Amii 官方演讲、Continual World（NeurIPS 2021）和 Disentangling Transfer／ClonEx-SAC（NeurIPS 2022），并链接此前 RMA、Walk These Ways、四足持续学习与摩擦建模记录。本轮仅查阅公开资料；全文抓取受限，不声称完成精读或代码复现。
 
 [Continual World 上游](https://github.com/awarelab/continual_world)仅登记为后续外部 benchmark，不是已安装依赖。移植前另核对 commit、许可证、Meta-World／MuJoCo 版本、任务身份和 replay 信息条件；不得用现代同名任务默认为原协议精确复现。
+
+## CBP MuJoCo 只读源码参考
+
+2026-12-28 沿 Nature Code availability 查阅 [loss-of-plasticity](https://github.com/shibhansh/loss-of-plasticity/tree/3138c5556859e0e2918d40f113b40699b6575cfa)，固定版本 `3138c5556859e0e2918d40f113b40699b6575cfa`。只用于核查 PPO 配置、GnT 的 actor／value 范围、替换时钟和 Adam 状态路径，详见[论文与实现记录](../wiki/papers/rl-instability-and-cbp-mujoco.md)。未复制、执行或安装上游源码；本轮未核验许可证，若后续移植必须先补齐许可证和依赖记录。
 
 ## 记录与绘图依赖
 

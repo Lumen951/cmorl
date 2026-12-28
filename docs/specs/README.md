@@ -27,7 +27,7 @@
 | [SPEC-024：CMORL 非平稳奖励序列与可塑性压力实验（草案）](024-cmorl-nonstationary-plasticity-stress.md) | 研究规格草案；未实现、未启动正式实验 | 静止重复、奖励版本变化、目标扩张、旧任务保持与 CBP 恢复／预防验证 |
 | [SPEC-025：Hopper 多目标持续学习的开发与试验关卡](025-hopper-continual-learning-pilot.md) | 已有训练器，seed 101 无刷新 1.5M 历史已完成 | Avalanche 在线调度、CBP 范围与成熟期校准、完整方法对照仍待验收 |
 | [SPEC-026：用 Hopper 快照预测后续学习](026-hopper-plasticity-diagnosis.md) | 开发草案；已完成[同策略估值与 Q1 短拟合](../changelog/2026-12-24-hopper-snapshot-diagnosis.md)、[动作排序与复用剖面](../changelog/2026-12-24-hopper-action-ranking.md)、[阶段 0 critic 重拟合、干净协议与阶段 1 校准](../changelog/2026-12-24-hopper-phase0-phase1.md)、[阶段 2 H2／H3 配对比较](../changelog/2026-12-24-hopper-phase2-age-comparison.md) | 离线重拟合已消除终止高估并恢复 H3 Q1 排序，但 H2／Q2 未全部通过；阶段 1 50k 通过冻结门槛；阶段 2 两条分支都过门槛，seed 101 的 50k 窗口未观察到 H3 学习更慢；已完成从 1.5M 到 3.0M 的同相位续训与 50k 分支（见[3M 结果记录](../changelog/2026-12-24-hopper-age3m-results.md)），3.0M 分支学习更慢但起点不同；已完成 seed 102 同相位 3M 复现（见[seed 102 结果记录](../changelog/2026-12-26-hopper-s102-results.md)），3.0M 的 AUC 与末点仍更低但首次达标时间未复现；学习率／Adam 与 CBP 尚未启动 |
-| [SPEC-027：MuJoCo 技能调用与新目标学习](027-mujoco-skill-reuse.md) | Phase 0 资料与预检完成，Phase 1 只读评价已实现，待执行 | [基线参数](../wiki/mujoco-baselines.md)与[跨窗口交接](../runbook/hopper-skill-reuse.md)。Phase 2～4 待校准与开发 |
+| [SPEC-027：MuJoCo 技能调用与新目标学习](027-mujoco-skill-reuse.md) | Phase 0 与 [Phase 1 完整评价](../changelog/2026-12-27-hopper-skill-reuse-p1.md)已完成，主比较仅覆盖近静止档。[Phase 2A 两条社区基线](../changelog/2026-12-27-hopper-v5-phase2a-results.md)各完成 1M，仅 TD3 末点作为开发参照 | [基线参数](../wiki/mujoco-baselines.md)与[跨窗口交接](../runbook/hopper-skill-reuse.md)。[Phase 2B 完整校准](../changelog/2026-12-27-hopper-phase2b-results.md)完成但未通过，仅专家 A 稳定达标；2C～4 未启动 |
 
 SPEC-017 留给已准备的 Avalanche patch。
 

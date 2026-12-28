@@ -2,7 +2,28 @@
 
 记录实际完成内容、验证与限制；研究假设不是实验结果。
 
-- [2026-12-26：MuJoCo 基线、分阶段计划与冻结快照评价](2026-12-26-mujoco-skill-reuse.md) 已完成 12 个父快照预检，Phase 1 评价待执行。
+- [2026-12-28：Hopper R1b 与旧技能损伤的实验设计](../wiki/blue-print/hopper-925k-retrieval-and-damage.md) 新增待确认草案，区分调用恢复、控制失稳和任务干扰。未运行评价或训练。
+
+- [2026-12-28：Hopper 925k 冻结策略对照与图表](2026-12-28-hopper-925k-r1a.md) R1a 已完成 35 组、3,360 局。仅改变第一隐藏层就能让 C 全部因角度超限终止，正反向动作差的大小不足以预测结果。
+
+- [2026-12-28：Hopper 925k 参数扰动与保持诊断](2026-12-28-hopper-925k-probe.md) 2,496 局只读评价显示 C 对等距正反扰动反应不同；附文献与下一窗口交接，不把快照连线当训练轨迹。
+
+- [2026-12-28：Phase 2B 完整曲线、快照动画与估值复核](2026-12-28-hopper-phase2b-visual-diagnosis.md) 七个共享快照重放，复现 336 局估值检查；部分 Q 超出理论上界，修正高估首次出现与梯度裁剪的表述，并记录 CBP 原文代码与后续提案。
+
+- [2026-12-27：Hopper Phase 2B 完整验收与失稳分析](2026-12-27-hopper-phase2b-results.md) 共享策略 1.5M 完成但末点未通过；925k 曾同时达标，随后 Q 高估与控制失稳共同恶化。Phase 2B 未通过，2C 未启动。
+- [2026-12-27：Hopper Phase 2B 专家验收](2026-12-27-hopper-phase2b-experts.md) 四位专家各完成 500k，仅 A 稳定通过。B 末点 23／32，C 和 J 均为零。
+- [2026-12-27：Hopper Phase 2B 开发协议](2026-12-27-hopper-phase2b-protocol.md) 记录先导试验成本、跳跃误计修复与末段保持标准。
+
+- [2026-12-27：NeurIPS 2027 目标与 CCF-A 持续学习调研](2026-12-27-neurips-2027-research.md) 记录投稿优先级与近期正式论文，不新增训练。
+
+- [2026-12-27：Hopper 配置核对、提前停止边界与 MuJoCo 动画](2026-12-27-hopper-config-and-preview.md) 核对实际学习率、熵系数与 replay 时钟，已生成最佳／末点的并排动画，未追加训练。
+- [2026-12-27：SAC 曲线、配对高度轨迹与多目标后续安排](2026-12-27-hopper-sac-figures-and-next-plan.md) 新增三组图件与四局只读重放，未追加训练。
+- [2026-12-27：Hopper-v5 Phase 2A 完整对比](2026-12-27-hopper-v5-phase2a-results.md) 两条基线各完成 1M。末点 TD3 有 32／32 局健康前进，SAC 有 14／32。仅采用 TD3 末点作为标准环境的开发参照。
+- [2026-12-27：Hopper-v5 Phase 2A 的 100k 检查与 SAC 末点](2026-12-27-hopper-v5-phase2a-100k.md) 两条基线均通过 100k 查错检查。
+- [2026-12-27：Hopper-v5 Phase 2A 社区参数与双进程准备](2026-12-27-hopper-phase2a.md)
+
+- [2026-12-27：Hopper 技能调用 Phase 1 结果](2026-12-27-hopper-skill-reuse-p1.md) 两个种子在 1.5M 和 3M 都只覆盖近静止档，下一步先校准运动。
+- [2026-12-26：MuJoCo 基线、分阶段计划与冻结快照评价](2026-12-26-mujoco-skill-reuse.md) 已完成 12 个父快照预检。
 - [2026-12-26：Hopper 冻结策略迁移与触地复查](2026-12-26-hopper-v5-transfer.md)
 - [2026-12-26：Hopper seed 102 同相位年龄复现结果](2026-12-26-hopper-s102-results.md)
 - [2026-12-26：Hopper seed 102 同相位年龄复现启动](2026-12-26-hopper-s102-replication-plan.md)

@@ -6,6 +6,12 @@
 
 近期可先读 [Hopper 可塑性诊断的六篇论文](hopper-plasticity-diagnosis.md)，再看 [SPEC-026](../../specs/026-hopper-plasticity-diagnosis.md) 的动作排序、短拟合与真实学习验证。六篇中两篇与下表重合，另四篇按摘要整理，不增加本地全文数量。若关注“切换偏好后调不出旧行为”，另读[偏好复用的三组解释](preference-reuse-morl.md)：GPI 与后继特征、偏好条件策略的表示塌缩、持续 RL 的部件迁移，各自对应一个可检验假设。各卡区分论文发现和项目假设，定向阅读不足以确认方法新颖性。
 
+2026-12-27 新增 [CCF-A 持续学习文献地图](continual-learning-ccfa-2025-2026.md)，涵盖近期 NeurIPS、ICML、ICLR 的正式论文与单列的 MORL 预印本。它服务于[NeurIPS 2027 投稿准备](../blue-print/neurips-2027-plan.md)，以官方摘要和录用记录为依据，不增加本地 PDF 缓存数量。
+
+2026-12-28 新增 [RL 失稳与 CBP 的 MuJoCo 源码核查](rl-instability-and-cbp-mujoco.md)，对照 TD3 估值、primacy bias、ReDo、塑性探针及较新的归一化／激活工作；其中逐项记录 Nature 的 PPO 配置、actor／value 替换范围和 Adam 状态路径。此次没有增加 PDF 缓存。
+
+2026-12-28 新增 [Hopper 925k：性能悬崖、暂时性遗忘与旧技能保护](hopper-cliffs-and-stability-gap.md)。先读 Cliff Diving 和两篇 Stability Gap，再按问题比较 EWC、行为约束、CHAIN 与 CBP。附[下一窗口计划](../blue-print/hopper-925k-retention-plan.md)。
+
 ## 推荐阅读顺序
 
 | 顺序 | 阅读卡 | 主要用途 | 原文入口 |

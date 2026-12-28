@@ -50,7 +50,9 @@ uv run --locked python scripts/check_docs.py
 
 ## 同相位 Hopper 技能调用评价
 
-按 [SPEC-027 交接手册](hopper-skill-reuse.md)先核验 101、102 的 12 个父快照，再用独立校准集和留出集比较同一 actor 的偏好调用。参数与外部成绩见[基线表](../wiki/mujoco-baselines.md)。
+按 [SPEC-027 交接手册](hopper-skill-reuse.md)先核验 101、102 的 12 个父快照，再用独立校准集和留出集比较同一 actor 的偏好调用。参数与外部成绩见[基线表](../wiki/mujoco-baselines.md)。标准 Hopper-v5 使用独立环境，详见 [Phase 2A 训练与复算命令](../changelog/2026-12-27-hopper-phase2a.md)及[两条 1M 基线的验收结果](../changelog/2026-12-27-hopper-v5-phase2a-results.md)。
+
+原生 Hopper 的 [Phase 2B 校准](../changelog/2026-12-27-hopper-phase2b-results.md)使用根项目环境，已完成但未通过验收。如何复算五条训练与检查失稳见[交接手册](hopper-skill-reuse.md)。
 
 ## 只读复查 Hopper 三阶段快照
 

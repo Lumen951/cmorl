@@ -2,6 +2,13 @@
 
 以中文记录文献分析、候选机制、反证条件与未定案设计；构想成熟后才转成开发规格。
 
+- [Hopper 925k 偏好调用与旧技能损伤实验草案](blue-print/hopper-925k-retrieval-and-damage.md) 先固定权重检验原技能能否换输入恢复，再分别讨论参数干预、控制时段与新任务带来的额外遗忘。各项均待确认。
+- [Hopper 925k：旧技能保持计划](blue-print/hopper-925k-retention-plan.md) 已完成 [R1a 方向和逐层诊断](../changelog/2026-12-28-hopper-925k-r1a.md)，后续实验待决定。阅读[性能悬崖、暂时性遗忘与 EWC／CBP 对照](papers/hopper-cliffs-and-stability-gap.md)，核对[已有扰动结果](../changelog/2026-12-28-hopper-925k-probe.md)。
+- [Hopper 失稳之后如何继续研究持续学习](blue-print/hopper-stability-and-continual-learning.md) 根据 Phase 2B 完整曲线和动画，区分控制退步、保持失败与可塑性；三分支训练提案保留为备选。
+- [RL 失稳与 CBP 的 MuJoCo 实现](papers/rl-instability-and-cbp-mujoco.md) 核查 Nature 的 PPO、替换范围、成熟期时钟及优化器路径，并列出归一化和激活基线。
+- [NeurIPS 2027 研究准备](blue-print/neurips-2027-plan.md) 记录优先 CCF-A、以 NeurIPS 为目标的用户决策，并列出内部节点和证据要求。
+- [CCF-A 持续学习文献地图](papers/continual-learning-ccfa-2025-2026.md) 核对 NeurIPS、ICML、ICLR 的近期正式论文，区分塑性机制、知识复用与偏好控制。
+- [Hopper 多目标基线与可塑性验证](blue-print/hopper-cmorl-baseline-and-plasticity.md) 按用户明确的主线安排共享策略、目标切换、学习能力与 CBP／ReDo；SAC 图件只作失稳诊断，新增控制尚待正式 patch。
 - [MuJoCo 基线与基础训练参数](mujoco-baselines.md) 汇总 11 项任务的单权重均分、各档预算、1M 多种子结果及 SAC、TD3、本地 D3 设置。
 - [持续学习中的技能调用](blue-print/mujoco-skill-reuse-plan.md) 讨论同一网络能否保留更多技能却更难按要求调用。实验按 [SPEC-027](../specs/027-mujoco-skill-reuse.md) 分阶段推进，执行见[交接手册](../runbook/hopper-skill-reuse.md)。
 - [Hopper 的运动能力、偏好复用与投稿选择](blue-print/hopper-v5-comparison-and-venues.md) 核对外部均分，实测跨环境迁移和触地行为，并列出后续实验与投稿窗口。

@@ -1,6 +1,6 @@
 # SPEC-027 MuJoCo 技能调用与新目标学习
 
-2026-12-26 开发规格。对应[研究蓝图](../wiki/blue-print/mujoco-skill-reuse-plan.md)的 A～E，依次称为 Phase 0～4。Phase 0 已整理资料，Phase 1 已实现只读评价并通过输入预检，尚无本规格的评价结果。Phase 2～4 是待校准的方案。接手先读[运行手册](../runbook/hopper-skill-reuse.md)与[基线参数表](../wiki/mujoco-baselines.md)。
+2026-12-26 开发规格。对应[研究蓝图](../wiki/blue-print/mujoco-skill-reuse-plan.md)的 A～E，依次称为 Phase 0～4。Phase 0 已完成。2026-12-27 完成 [Phase 1 的 18,176 局评价](../changelog/2026-12-27-hopper-skill-reuse-p1.md)。两个种子在 H3 和 H6 都只覆盖近静止档，因此尚不能检验技能累积。因此先校准运动。两条社区基线都通过了 [100k 检查](../changelog/2026-12-27-hopper-v5-phase2a-100k.md)，并完成 [Phase 2A 的 1M 验收](../changelog/2026-12-27-hopper-v5-phase2a-results.md)。末点 TD3 有 32／32 局健康满局且净前进，SAC 有 14／32，仅采用 TD3 末点作为标准环境的开发参照。[Phase 2B 开发校准](../changelog/2026-12-27-hopper-phase2b-results.md)已完成但未通过，2C～4 未启动。接手先读[运行手册](../runbook/hopper-skill-reuse.md)与[基线参数表](../wiki/mujoco-baselines.md)。
 
 ## 研究问题与证据边界
 
@@ -42,7 +42,7 @@
 
 ## Phase 2　确认任务可学并冻结预算
 
-**待开发。** 两组校准各自验收。标准任务用于核查训练实现，原生任务用于判定技能可学。下列种子、预算与阈值均为开发提案，正式实验前在独立记录中冻结。现有 D3 入口不直接支持新奖励。
+**2A 已完成，2B [完整验收](../changelog/2026-12-27-hopper-phase2b-results.md)未通过：专家仅 A 稳定通过，共享策略末点和末段保持失败，2C 未启动。** 标准任务用于核查训练实现，原生任务需另行验证各项技能能否学会。2B 使用[独立开发协议](../changelog/2026-12-27-hopper-phase2b-protocol.md)和专用入口，除表内预算外，先导试验已额外使用至少 2,622,500 步。2C 仍为提案；由于先导试验用过 seed 203 和同一验收面板，后续不能把它们当作独立测试。
 
 | 组别 | 输入与对照 | 开发预算 | 验收和失败处理 |
 | --- | --- | --- | --- |
