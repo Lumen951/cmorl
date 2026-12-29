@@ -12,6 +12,8 @@
 
 2026-12-28 新增 [Hopper 925k：性能悬崖、暂时性遗忘与旧技能保护](hopper-cliffs-and-stability-gap.md)。先读 Cliff Diving 和两篇 Stability Gap，再按问题比较 EWC、行为约束、CHAIN 与 CBP。附[下一窗口计划](../blue-print/hopper-925k-retention-plan.md)。
 
+2026-12-29 新增 [A-GEM 能保护什么](agem.md)，对照原始投影、Adam 实际位移和机器人基准，关联[参数更新方向实验](../blue-print/hopper-update-direction-and-agem.md)；本地 [1M 诊断结果](../../changelog/2026-12-29-hopper-update-audit-results.md)显示平均约束只触发 16.7%，四处保存位置均未触发。未新增本地 PDF。
+
 ## 推荐阅读顺序
 
 | 顺序 | 阅读卡 | 主要用途 | 原文入口 |

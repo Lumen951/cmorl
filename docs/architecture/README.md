@@ -64,6 +64,12 @@
 
 Phase 2B 的 [925k 探针](../../scripts/probe_hopper_925k.py)从三个本地快照读取 actor。核对开发面板后，每份扰动都从 925k 单独构造，动作范围保持不变。探针一边按初态记录各策略的闭环表现，一边保存 925k 动作前的输入，供同状态查询使用。两路数据以请求和初态编号配对，均不进入训练。[离线分析](../../scripts/plot_hopper_925k.py)核验产物指纹后统计旧成功局的去留，另按参照触地时刻比较两条轨迹的姿态，无需模型或环境。详见 [R1a 记录](../changelog/2026-12-28-hopper-925k-r1a.md)。
 
+[R1b 偏好调用探针](../../scripts/probe_hopper_925k_retrieval.py)沿用同一批只读校验，再从 925k 重建两个构造对象。它以 21 个偏好向量为输入集合，每条轨迹按 A、B、C 三个请求分别计分，输入因此与评价目标分开。校准面板为每个请求定下一个固定输入，选择表写盘并记哈希之后才读取留出面板。[离线分析](../../scripts/plot_hopper_925k_retrieval.py)只读这些表，核对指纹后生成恢复表与两张图。结果见 [R1b 记录](../changelog/2026-12-28-hopper-925k-r1b.md)。
+
+[冻结扩容 actor](../../src/cmorl/hopper_expansion.py)复制双隐藏层 `PreferenceActor`，冻结副本的全部参数。新分支在每层读取对应的旧激活，输出三维增量，初始为零。偏好精确等于 `(0.25, 0.25, 0.25, 0.25, 0)` 的行在 tanh 之前加上该增量，其他行沿用原输出。纯旧请求直接调用副本，训练时应跳过优化步骤。优化器只接收 `branch.parameters()`。恢复模块需要同结构的 `FrozenExpansionActor` 和完整 `state_dict`，原训练器与预览入口仍使用原 actor 格式。[本次检查](../changelog/2026-12-29-hopper-frozen-expansion.md)只验证结构和历史数据，未改动线上训练路径。
+
+[更新方向诊断模块](../../src/cmorl/hopper_update_audit.py)把一次真实 actor 更新按批次偏好拆成 A／B／C 三个梯度份额，并用独立训练记忆计算参考梯度、核验损失与单步反事实。[审计训练器](../../src/cmorl/hopper_update_audit_trainer.py)继承原 `Phase2BTrainer`，只复制张量与读取随机流，不改采样、损失或优化器顺序；四处位置保存在线／目标网络、优化器、回放、随机流、当前观测和 MuJoCo 积分状态，训练结束后由独立训练器从磁盘重放 actor 更新。诊断入口见[脚本](../../scripts/hopper_update_audit.py)与[运行说明](../runbook/hopper-skill-reuse.md#真实更新方向诊断)。这些模块未改动原训练器和旧快照。
+
 ## 重置和扩展的实现风险
 
 - incoming/outgoing 权重方向取决于张量布局；测试函数扰动而不只测试数组赋值。

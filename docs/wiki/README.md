@@ -2,7 +2,11 @@
 
 以中文记录文献分析、候选机制、反证条件与未定案设计；构想成熟后才转成开发规格。
 
-- [Hopper 925k 偏好调用与旧技能损伤实验草案](blue-print/hopper-925k-retrieval-and-damage.md) 先固定权重检验原技能能否换输入恢复，再分别讨论参数干预、控制时段与新任务带来的额外遗忘。各项均待确认。
+- [参数更新方向与旧技能损伤实验](blue-print/hopper-update-direction-and-agem.md) 优先定位真实更新，比较方向、步长和旧样本复习；[1M 真实更新诊断](../changelog/2026-12-29-hopper-update-audit-results.md)已完成：局部单步方向敏感性存在，但无单一请求份额独立致损证据，原版 A-GEM 平均约束几乎不触发。另列 AGN 与 CBP 并行的生长方向。先读[等距配对结果](../changelog/2026-12-29-hopper-direction-pairs.md)、[入口记录](../changelog/2026-12-29-hopper-update-audit-entry.md)和 [A-GEM 阅读卡](papers/agem.md)。
+
+- [冻结扩容作为保持对照](blue-print/hopper-925k-retention-plan.md#冻结扩容作为保持对照) 已完成[旧动作检查与稳定性复算](../changelog/2026-12-29-hopper-frozen-expansion.md)。后续分开检验旧行为保持、知识迁移和可塑性。
+
+- [Hopper 925k 偏好调用与旧技能损伤实验草案](blue-print/hopper-925k-retrieval-and-damage.md) R1b 已执行：C 可换输入恢复，B 未恢复，见[结果](../changelog/2026-12-28-hopper-925k-r1b.md)。参数干预、控制时段与新任务分叉仍待确认。
 - [Hopper 925k：旧技能保持计划](blue-print/hopper-925k-retention-plan.md) 已完成 [R1a 方向和逐层诊断](../changelog/2026-12-28-hopper-925k-r1a.md)，后续实验待决定。阅读[性能悬崖、暂时性遗忘与 EWC／CBP 对照](papers/hopper-cliffs-and-stability-gap.md)，核对[已有扰动结果](../changelog/2026-12-28-hopper-925k-probe.md)。
 - [Hopper 失稳之后如何继续研究持续学习](blue-print/hopper-stability-and-continual-learning.md) 根据 Phase 2B 完整曲线和动画，区分控制退步、保持失败与可塑性；三分支训练提案保留为备选。
 - [RL 失稳与 CBP 的 MuJoCo 实现](papers/rl-instability-and-cbp-mujoco.md) 核查 Nature 的 PPO、替换范围、成熟期时钟及优化器路径，并列出归一化和激活基线。

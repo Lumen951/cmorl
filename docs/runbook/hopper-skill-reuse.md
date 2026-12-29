@@ -33,6 +33,48 @@ uv run --locked python -m scripts.plot_hopper_925k \
 
 如需另行复现实验，`uv run --locked python -m scripts.probe_hopper_925k --output runs/example-hopper-925k-probe` 会重新消耗完整评价预算。它固定读取 `runs/hopper-phase2b-shared-s202-20261227/`，检查来源、版本、XML、奖励、快照及开发初态。若本地有 `runs/hopper-925k-probe-20261228/`，还会核对旧脚本和重叠逐局记录。先检查 288 局端点，再开始扰动。若核验失败，保留现场并查明差异，不改哈希或覆盖原目录。不要直接执行旧目录的脚本。
 
+## Hopper 925k R1b：偏好调用诊断
+
+[R1b 结果](../changelog/2026-12-28-hopper-925k-r1b.md)已包含全部 3,424 局。下面两条命令都不加载权重，也不启动环境，输出须为 `runs/` 直属的新目录。
+
+```sh
+uv run --locked python -m scripts.plot_hopper_925k_retrieval \
+  --source runs/hopper-925k-r1b-20261228 --output runs/example-r1b-figures
+```
+
+先核对 `audit.json` 的 `choices_sha256` 与 `choices.csv` 一致，再查看 `recovery.csv`。`return_delta` 是相对同一对象直接调用的差，区间只由留出初态重采样得到，不覆盖选择或训练种子的不确定性。`gate` 只含基础门槛，C 的降高另看 `cross_gap`，其分母是同对象直接 A。
+
+如需另行复现，`uv run --locked python -m scripts.probe_hopper_925k_retrieval --output runs/example-r1b-probe` 会重新消耗 3,424 局。它先核对 R1a 与共享运行的指纹，再检查两个构造对象能否复现 R1a 的位移与动作差。校准 32000～32031 与留出 32100～32131 会与已登记面板比对初始物理状态，出现重复即停止。选择表写盘并记哈希之后才读取留出结果，中途失败时保留现场，不改哈希也不覆盖目录。
+
+## 冻结扩容与历史复算
+
+[冻结扩容检查](../changelog/2026-12-29-hopper-frozen-expansion.md)依赖共享运行和 R1a 的本地可信产物。复算时从项目根目录执行下列命令，指定 `runs/` 直属的新目录。
+
+```sh
+uv run --locked python -m unittest discover -s tests -p 'test_hopper_expansion.py' -v
+uv run --locked python -m scripts.check_hopper_expansion --output runs/example-hopper-expansion
+```
+
+测试用合成数据检查梯度与参数隔离。脚本只做前向计算和日志汇总，不创建环境或优化器。`actions.csv` 对照相同批次的 925k 动作，`bias_test` 只改变扩容副本的输出偏置。`history.csv` 按 25k 步汇总真实采集量和开发表现。`audit.json` 保存哈希、参数量、连续达标次数和运行版本。真实评价观测不得用于更新。
+
+## 真实更新方向诊断
+
+[诊断入口实现](../changelog/2026-12-29-hopper-update-audit-entry.md)已运行完成，[1M 结果与分析](../changelog/2026-12-29-hopper-update-audit-results.md)记为变更记录。正式输出位于 `runs/hopper-update-audit-s202-20261229/`，manifest 状态为 `completed`，并如实记录 `dirty: true`。先核对输入和工作区状态，再运行专项测试：
+
+```sh
+uv run --locked python -m unittest discover -s tests -p 'test_hopper_update_audit*.py' -v
+```
+
+合成测试覆盖每请求梯度份额、A-GEM 投影、训练记忆的参考／核验分区、八候选单步分支、关闭与打开记录器的训练路径一致性、完整状态恢复和副本重放。
+
+如需复现完整运行，先把 `configs/hopper-update-audit.toml` 中的 `[run].output` 指向尚不存在的新目录，再从项目根目录执行：
+
+```sh
+uv run --locked python scripts/hopper_update_audit.py --config configs/hopper-update-audit.toml
+```
+
+脚本上限为 1M 环境步、6,912 局评价和 3,456,000 个评价控制步，保存 900010／925010／950010／975010 四个位置的完整状态、四处副本重放校验、逐更新标量、开发曲线和候选逐局表。输出不覆盖已有目录，不启动验收面板、额外训练或 A-GEM／AGN／CBP 干预。读取结果时先看 `manifest.json` 的状态、预算、代码哈希与 `results`；训练曲线看 `evaluation/dev_curve.csv`，更新审计看 `train/audit_updates.csv`，候选汇总看 `evaluation/candidates_summary.csv`，副本重放看 `positions/step_*/replay.json`。
+
 ## Phase 2B：完整曲线与快照动画
 
 [已生成的图表、动画和解释](../changelog/2026-12-28-hopper-phase2b-visual-diagnosis.md)位于 `runs/hopper-phase2b-visual-analysis-20261228-v2/`；优先查看已有产物。如需独立复算，可在根项目环境运行：
