@@ -1,0 +1,61 @@
+# Real actor-update direction diagnostic. Output path must be new.
+[run]
+output = "runs/hopper-update-audit-s202-20261229"
+task = "shared"
+seed = 202
+steps = 1000000
+log_every = 5000
+eval_every = 25000
+dev_start = 10000
+dev_count = 32
+torch_threads = 1
+purpose = "hopper_update_direction_diagnostic"
+notes = "Rerun shared TD3+ABC for 1M env steps. Dense actor-update audit 900k-1M; four state positions replayed and evaluated on eight single-update counterfactual actors. No acceptance panel."
+
+[trainer]
+hidden_dim = 256
+layers = 2
+actor_lr = 0.0003
+critic_lr = 0.0003
+batch_size = 256
+replay_capacity = 1000000
+warmup_steps = 10000
+gamma = 0.99
+tau = 0.005
+policy_noise = 0.2
+noise_clip = 0.5
+exploration_noise = 0.1
+actor_delay = 10
+soft_update_mode = "actor_update"
+xavier_init = true
+scale_exploration_noise = true
+grad_clip_norm = 100.0
+device = "cpu"
+
+[reward]
+version = "cmorl-mo-hopper-phase2b-v6"
+tracking_baseline = 1.0
+tracking_scale = 1.0
+energy_baseline = 1.0
+energy_cost_scale = 0.05
+low_target_height = 0.9
+low_gain = 4.0
+jump_event_reward = 300.0
+jump_takeoff_reward = 5.0
+jump_rise_reward = 10.0
+jump_landing_reward = 10.0
+jump_landing_hold_substep_reward = 0.5
+jump_stable_contact_substeps = 3
+jump_airborne_substeps = 25
+jump_rise_m = 0.05
+jump_landing_health_substeps = 100
+
+[audit]
+from_step = 900000
+target_steps = [900000, 925000, 950000, 975000]
+reference_per_task = 64
+verify_per_task = 64
+memory_per_task = 1024
+reference_fraction = 0.75
+memory_seed_offset = 5000
+sample_seed_offset = 6000
