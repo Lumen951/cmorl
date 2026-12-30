@@ -78,9 +78,8 @@ def dev_figure(dev, path):
         bottom.plot(x, error, color=COLORS[request], lw=1.7, label=request)
     top.axhline(26, color='#777777', lw=1, ls='--')
     top.annotate('joint gate 26 of 32', (30, 27.1), color='#666666', fontsize=9)
-    top.annotate('925k: A 32, B 32, C 31', (925, 5.5), ha='right', fontsize=9,
+    top.annotate('925k: A 32, B 32, C 31', (30, 11), ha='left', fontsize=9,
                  color='#333333')
-    top.annotate('audit window', (950, 17), ha='center', fontsize=8.5, color='#777777')
     top.set(ylim=(-1.5, 34), yticks=[0, 8, 16, 24, 32],
             ylabel='Successful episodes (of 32)')
     top.set_title('Development successes per request', loc='left', fontsize=11, pad=8)
@@ -106,7 +105,7 @@ def dev_figure(dev, path):
 def termination_figure(dev, path):
     steps, table = dev_table(dev)
     fig, axes = plt.subplots(3, 1, figsize=(10.6, 8.4), sharex=True)
-    fig.subplots_adjust(left=.085, right=.975, top=.885, bottom=.085, hspace=.14)
+    fig.subplots_adjust(left=.085, right=.975, top=.865, bottom=.085, hspace=.14)
     for ax, request in zip(axes, REQUESTS):
         bottom = [0] * len(steps)
         for cause in CAUSES:
@@ -126,7 +125,9 @@ def termination_figure(dev, path):
         ax.grid(axis='y')
         ax.set_axisbelow(True)
         ax.axvline(35.5, color='#444444', lw=1, ls=':')
-    axes[0].legend(loc='upper left', frameon=False, ncol=4, fontsize=9)
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc='upper right', bbox_to_anchor=(.985, .925), ncol=4,
+               frameon=False, fontsize=9)
     axes[-1].set_xticks(range(0, 40, 5), [str(int(steps[i] / 1000)) for i in range(0, 40, 5)])
     axes[-1].set_xlabel('Environment steps (thousands)')
     axes[-1].set_xlim(-.7, 39.7)
@@ -153,15 +154,15 @@ def series(rows, column):
 def training_figure(scalars, path):
     fig, axes = plt.subplots(2, 3, figsize=(12.4, 7.0))
     fig.subplots_adjust(left=.065, right=.98, top=.845, bottom=.10, wspace=.27, hspace=.38)
-    panels = (((0, 0), ('critic_q_abs', 'critic_target_abs'), 'Critic |Q| (weighted target)',
-               'Mean |Q|', ('#257de0', '#9a9a9a'), ('Q1 estimate', 'target')),
+    panels = (((0, 0), ('critic_target_abs', 'critic_q_abs'), 'Critic |Q| (weighted target)',
+               'Mean |Q|', ('#9a9a9a', '#257de0'), ('target', 'Q1 estimate')),
               ((0, 1), ('critic_loss',), 'Critic loss', 'Huber loss', ('#257de0',), None),
               ((0, 2), ('critic_td_abs',), 'Mean |TD| error', '|TD| error', ('#257de0',), None),
               ((1, 0), ('episode_return',), 'Episode return (preference weighted)',
                'Return', ('#1f8a70',), None),
               ((1, 1), ('episode_length',), 'Episode length', 'Steps', ('#1f8a70',), None),
               ((1, 2), ('behavior_fraction_A', 'behavior_fraction_B', 'behavior_fraction_C'),
-               'Share of environment steps by behaviour request', 'Fraction',
+               'Behaviour request share of steps', 'Fraction',
                (COLORS['A'], COLORS['B'], COLORS['C']), ('A', 'B', 'C')))
     for (row, col), columns, title, ylabel, colors, labels in panels:
         ax = axes[row, col]
@@ -175,7 +176,8 @@ def training_figure(scalars, path):
         ax.set_xlim(0, 1000)
         audit_band(ax)
         if labels:
-            ax.legend(loc='upper left', frameon=False, fontsize=8.5)
+            loc = 'lower right' if title.startswith('Critic |Q|') else 'upper left'
+            ax.legend(loc=loc, frameon=False, fontsize=8.5)
     for ax in axes[-1]:
         ax.set_xlabel('Environment steps (thousands)')
     header(fig, 'Hopper shared TD3  /  training diagnostics every 5k steps',
@@ -227,7 +229,7 @@ def audit_figure(candidates, audit, path):
              xlabel='Audit window start (thousands of steps)')
     left.grid(axis='y')
     left.set_axisbelow(True)
-    left.legend(frameon=False, ncol=3, fontsize=8.5, loc='lower left')
+    left.legend(frameon=False, ncol=3, fontsize=8.5, loc='upper left')
 
     right = fig.add_subplot(grid[0, 2])
     for column, color, dash, label in (('cos_AB', '#6b4c9a', '-', 'A vs B'),
@@ -240,7 +242,7 @@ def audit_figure(candidates, audit, path):
               xlabel='Audit window start (thousands of steps)', ylim=(-.12, .18))
     right.grid(axis='y')
     right.set_axisbelow(True)
-    right.legend(frameon=False, ncol=3, fontsize=8.5, loc='lower left')
+    right.legend(frameon=False, ncol=1, fontsize=8.5, loc='upper left')
     header(fig, 'Hopper 1M audit  /  one update from four saved states',
            'Heat: candidates evaluated on the same 32 development starts. Lines: 1,000-update bins of the live audit log.')
     fig.savefig(path, dpi=145)
