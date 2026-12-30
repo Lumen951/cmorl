@@ -1,6 +1,6 @@
 # 可塑性与目标切换：论文阅读入口
 
-更新于 2026-12-24。本目录记录中文阅读卡。下列十篇核心论文的原文 PDF 保存在本地 `docs/vendor/papers/`；新增演讲与产品发布材料另列，未取得全文或本地缓存时显式说明。阅读卡与来源记录由 Git 管理，论文全文缓存被忽略；原文没有改写或作为项目代码执行。
+更新于 2026-12-29。本目录记录中文阅读卡。下列十篇核心论文的原文 PDF 保存在本地 `docs/vendor/papers/`；新增演讲与产品发布材料另列，未取得全文或本地缓存时显式说明。阅读卡与来源记录由 Git 管理，论文全文缓存被忽略；原文没有改写或作为项目代码执行。
 
 早期[研究计划](../blue-print/目标切换与可塑性研究计划.md)关注目标切换后学习能力是否下降。目前还要研究[过去经验怎样帮助后续学习](../blue-print/cmorL-subsequent-learning.md)，同时测量旧偏好保持。即使基线没有明显退化，也能比较不同方法的收益与代价。
 
@@ -13,6 +13,8 @@
 2026-12-28 新增 [Hopper 925k：性能悬崖、暂时性遗忘与旧技能保护](hopper-cliffs-and-stability-gap.md)。先读 Cliff Diving 和两篇 Stability Gap，再按问题比较 EWC、行为约束、CHAIN 与 CBP。附[下一窗口计划](../blue-print/hopper-925k-retention-plan.md)。
 
 2026-12-29 新增 [A-GEM 能保护什么](agem.md)，对照原始投影、Adam 实际位移和机器人基准，关联[参数更新方向实验](../blue-print/hopper-update-direction-and-agem.md)；本地 [1M 诊断结果](../../changelog/2026-12-29-hopper-update-audit-results.md)显示平均约束只触发 16.7%，四处保存位置均未触发。未新增本地 PDF。
+
+2026-12-29 新增 [Goodfire：从神经元激活到可检验的功能解释](goodfire-neurons.md)，区分可解释性、可恢复性与永久回收风险。对应[Hopper 激活恢复与 AGN 计划](../blue-print/hopper-activation-to-agn.md)，仅引用网页原文，未新增本地 PDF。
 
 ## 推荐阅读顺序
 

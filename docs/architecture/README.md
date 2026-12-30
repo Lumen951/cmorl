@@ -70,6 +70,10 @@ Phase 2B 的 [925k 探针](../../scripts/probe_hopper_925k.py)从三个本地快
 
 [更新方向诊断模块](../../src/cmorl/hopper_update_audit.py)把一次真实 actor 更新按批次偏好拆成 A／B／C 三个梯度份额，并用独立训练记忆计算参考梯度、核验损失与单步反事实。[审计训练器](../../src/cmorl/hopper_update_audit_trainer.py)继承原 `Phase2BTrainer`，只复制张量与读取随机流，不改采样、损失或优化器顺序；四处位置保存在线／目标网络、优化器、回放、随机流、当前观测和 MuJoCo 积分状态，训练结束后由独立训练器从磁盘重放 actor 更新。诊断入口见[脚本](../../scripts/hopper_update_audit.py)与[运行说明](../runbook/hopper-skill-reuse.md#真实更新方向诊断)。这些模块未改动原训练器和旧快照。
 
+[AA／AB 入口](../../scripts/hopper_switch.py)为每组单独加载 A 专家末点。[分叉训练器](../../src/cmorl/hopper_switch.py)继承原更新路径，保留网络、Adam 与随机流，清空回放并重计阶段时钟。预热使用带噪的父策略。AA 从预热回放复制固定观测，两个分支只在诊断时读取这份副本；AB 的优化器只接收 B 的训练批次。每次 actor 更新后测动作变化，独立环境按固定时点测 A 和 B。[离线复算](../../scripts/analyze_hopper_switch.py)区分短面板与完整面板，按初态统计得失。详见[训练与复核口径](../changelog/2026-12-30-hopper-switch-start.md)。
+
+[生长分支](../../src/cmorl/hopper_growth.py)在预热之后扩展 actor 和目标 actor，critic 保持原宽度。原参数按矩阵左上块迁移，保留旧矩和偏差校正时钟；新坐标从零矩开始。Frozen8 仅在短程对照中冻结原块。`hopper-growth-v1` 另存 `actor_meta` 以区分实际宽度与原训练配置。[逐次诊断](../../scripts/probe_hopper_growth.py)读取每步的只读副本，先在 AA 训练观测上排序，再用独立环境评价回退和混合偏好。各类数据不返回优化器。详见[早期生长对照](../changelog/2026-12-30-hopper-growth.md)。[路径反事实脚本](../../scripts/analyze_hopper_growth_paths.py)直接读取可信快照的 `actor_meta`，在同一组固定输入上比较当前、原块、新增块和父块重建；它不调用环境、不更新参数，也不把固定状态上的重建结果当作可执行策略。
+
 ## 重置和扩展的实现风险
 
 - incoming/outgoing 权重方向取决于张量布局；测试函数扰动而不只测试数组赋值。

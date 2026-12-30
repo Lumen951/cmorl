@@ -2,6 +2,10 @@
 
 以中文记录文献分析、候选机制、反证条件与未定案设计；构想成熟后才转成开发规格。
 
+- [Hopper：从激活恢复到 AGN 生长](blue-print/hopper-activation-to-agn.md) 第一阶段 I1／I2 已完成：[激活功能地图与 C 调用替换结果](../changelog/2026-12-29-hopper-activation-recovery.md)，以及[第二层 8 单元优势的离线补充分析](../changelog/2026-12-30-hopper-activation-prefix-analysis.md)。主比较第二层 32 单元正向只救回 11／32，未过 C 门槛；探索性 8 单元正向通过。第二阶段[固定宽度 AA 与 AB 已完成](../changelog/2026-12-30-hopper-switch-results.md)，AB 学会快跑后未恢复慢跑请求。第三阶段[增长和九档偏好对照已完成](../changelog/2026-12-30-hopper-growth-results.md)，本轮 AGN 未改善长期保持，详见[逐次回退](../changelog/2026-12-30-hopper-growth.md)与[生长机制的离线反事实](../changelog/2026-12-30-hopper-mechanism.md)。先读 [Goodfire 神经元研究](papers/goodfire-neurons.md)，依次检查冻结策略的激活恢复、固定宽度 A→B 和同父模型的生长对照。
+
+- [Hopper：哪些神经元可以复用，何时需要增长](blue-print/hopper-preference-capacity.md) 将原始 CMORL 的旧偏好保护假设落实为可验证的干预。先检验哪些单元会影响旧动作，再决定回收或增长。另见 [EWC 的适用边界与对照](papers/ewc.md)。
+
 - [参数更新方向与旧技能损伤实验](blue-print/hopper-update-direction-and-agem.md) 优先定位真实更新，比较方向、步长和旧样本复习；[1M 真实更新诊断](../changelog/2026-12-29-hopper-update-audit-results.md)已完成：局部单步方向敏感性存在，但无单一请求份额独立致损证据，原版 A-GEM 平均约束几乎不触发。另列 AGN 与 CBP 并行的生长方向。先读[等距配对结果](../changelog/2026-12-29-hopper-direction-pairs.md)、[入口记录](../changelog/2026-12-29-hopper-update-audit-entry.md)和 [A-GEM 阅读卡](papers/agem.md)。
 
 - [冻结扩容作为保持对照](blue-print/hopper-925k-retention-plan.md#冻结扩容作为保持对照) 已完成[旧动作检查与稳定性复算](../changelog/2026-12-29-hopper-frozen-expansion.md)。后续分开检验旧行为保持、知识迁移和可塑性。

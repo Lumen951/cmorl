@@ -75,6 +75,67 @@ uv run --locked python scripts/hopper_update_audit.py --config configs/hopper-up
 
 脚本上限为 1M 环境步、6,912 局评价和 3,456,000 个评价控制步，保存 900010／925010／950010／975010 四个位置的完整状态、四处副本重放校验、逐更新标量、开发曲线和候选逐局表。输出不覆盖已有目录，不启动验收面板、额外训练或 A-GEM／AGN／CBP 干预。读取结果时先看 `manifest.json` 的状态、预算、代码哈希与 `results`；训练曲线看 `evaluation/dev_curve.csv`，更新审计看 `train/audit_updates.csv`，候选汇总看 `evaluation/candidates_summary.csv`，副本重放看 `positions/step_*/replay.json`。
 
+[plot_hopper_update_audit.py](../../scripts/plot_hopper_update_audit.py) 只读核对上述表并生成四张图和四张紧凑表，现有产物在 `docs/changelog/figures/hopper-update-audit/`，解释见[1M 结果与分析](../changelog/2026-12-29-hopper-update-audit-results.md#五训练曲线与数据解读)。如需重新生成，把 `--output` 指向尚不存在的新目录：
+
+```sh
+uv run --locked python -m scripts.plot_hopper_update_audit \
+  --source runs/hopper-update-audit-s202-20261229 \
+  --output runs/example-update-audit-figures
+```
+
+## 激活功能地图与 C 调用替换
+
+[第一阶段 I1／I2 结果](../changelog/2026-12-29-hopper-activation-recovery.md)已完成，正式输出位于 `runs/hopper-activation-recovery-20261229/`，为 57 组、1,824 局、561,991 个评价控制步，零训练更新。计划与锁定规则见[从激活恢复到 AGN 生长](../wiki/blue-print/hopper-activation-to-agn.md)。先跑专项测试：
+
+```sh
+uv run --locked python -m unittest discover -s tests -p 'test_hopper_activation_recovery.py' -v
+```
+
+专项测试使用合成网络和假环境，覆盖整层替换、单单元遮蔽与替换、选择排序、随机前缀、等幅系数门槛、预算与逐局配对汇总。复算正式评价时，以下命令会核验输入、先写 `lock.json` 再创建环境并把结果写入尚不存在的新目录；它不会覆盖已有运行，也不会启动训练：
+
+```sh
+uv run --locked python -m scripts.probe_hopper_activation_recovery \
+  --output runs/example-hopper-activation-recovery
+```
+
+先看 `audit.json` 的状态、预算、输入与代码哈希、固定输入最大误差和闭环一致性；再看 `gates.csv` 的三项直接参照、`checks.csv` 与 `closed_loop_checks.csv`。I1 读 `function_map.csv`、`coverage.csv`、`swap_summary.csv`、`swap_units.csv`、`response_summary.csv`、`selection_scores.csv` 与 `selection_groups.csv`；I2 读 `episodes.csv` 与 `summary.csv`。运行目录已记录 `dirty: true`，这是含未提交改动的工作区；正式重跑前应使用已提交版本并把新目录放在 `runs/` 下。第一阶段完成后按计划停止。随后已单独批准第二阶段，第三阶段 AGN 仍待确认。
+
+第二层 8 单元的[离线补充分析](../changelog/2026-12-30-hopper-activation-prefix-analysis.md)不创建环境，也不增加评价步。需要复核前缀几何时，把 `--output` 指向尚不存在的新目录：
+
+```sh
+uv run --locked python -m scripts.analyze_hopper_activation_prefix \
+  --output runs/example-hopper-activation-prefix
+```
+
+脚本只读核对第一阶段运行、参考状态与 1M 快照的哈希，在 15,822 条 C 状态上计算选定前缀和随机组的动作与原始输出几何，并统计 `episodes.csv` 的成功集合转移。
+
+## AA 与 AB 配对训练
+
+[第二阶段结果与曲线](../changelog/2026-12-30-hopper-switch-results.md)已完成，含只读复算命令。[启动记录](../changelog/2026-12-30-hopper-switch-start.md)列出运行目录和 Cliff 预警口径。先查看 `runs/hopper-switch-s202-20261230/{AA,AB}/manifest.json` 及 `evaluation/curve.csv`，短面板与完整面板分别比较。训练入口一次启动两条分支，共新增 1M 环境步，不用于查进度。复现实验须另计训练预算，使用新目录。
+
+```sh
+uv run --locked python -m unittest discover -s tests -p 'test_hopper_switch.py' -v
+uv run --locked python -m scripts.hopper_switch --output runs/example-hopper-switch
+```
+
+## Hopper 增长对照
+
+[实验记录](../changelog/2026-12-30-hopper-growth.md)列出额外预算。查进度只读 `runs/hopper-growth-s202-20261230/{Direct,AGN}/AB/manifest.json` 和 `evaluation/curve.csv`；根清单在两组完成后才汇总。`train/growth.csv` 记录增宽前后误差。完整评价在同一步的扩容之前，`micro/0.pt` 则在首次增宽之后。不要用固定宽度加载器读取 `hopper-growth-v1`。仅从可信本地目录按 `actor_meta` 还原 actor，不能用它恢复完整训练状态。
+
+```sh
+uv run --locked python -m unittest discover -s tests -p 'test_hopper_growth.py' -v
+uv run --locked python -m scripts.plot_hopper_growth --through 50000 --output runs/example-growth-review
+```
+
+绘图入口只读本批固定路径。中期指定共同完成的 25k 倍数，末点省略 `--through`，须先完成末点偏好评价。输出必须是新目录。`scripts.hopper_growth` 的 `prefix` 和 `train` 都会实际训练；`scripts.probe_hopper_growth` 的三种模式只评价，但也会消耗环境步。不可用这些命令查进度。
+
+离线路径反事实不加载环境，读取可信快照后输出到新目录；不要覆盖已有 runs 产物：
+
+```sh
+uv run --locked python -m scripts.analyze_hopper_growth_paths --output runs/hopper-growth-paths-v3-s202-20261230
+uv run --locked python -m scripts.plot_hopper_growth_paths --source runs/hopper-growth-paths-v3-s202-20261230 --output runs/example-growth-paths-plot
+```
+
 ## Phase 2B：完整曲线与快照动画
 
 [已生成的图表、动画和解释](../changelog/2026-12-28-hopper-phase2b-visual-diagnosis.md)位于 `runs/hopper-phase2b-visual-analysis-20261228-v2/`；优先查看已有产物。如需独立复算，可在根项目环境运行：
